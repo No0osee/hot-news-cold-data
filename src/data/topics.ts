@@ -136,7 +136,6 @@ const specs: Spec[] = [
   },
 ];
 
-// 先測指標理解，不在前測公布後面才要揭曉的數字或趨勢。
 const checks: Record<string, { claim: string; alternatives: string[]; explanation: string; investigate: string; reading: string }> = {
   '01': { claim: '全國 PM₂.₅ 年平均能代表每個測站每天的空氣品質。', alternatives: ['同一年不同測站的濃度可能不同。', '判斷其他污染物，需要查它們各自的資料。'], explanation: '年平均把一整年的測量結果算成一個數字；PM₂.₅ 年平均只涵蓋單一污染物，不能回答今天附近測站或其他污染物的情況。', investigate: '你所在地測站的 PM₂.₅ 變化方向與全國一致。', reading: '全國、你所在的地區，以及今天的空氣，分別需要什麼資料？' },
   '02': { claim: '只要知道全國旅次，就能判斷每家旅宿的營收。', alternatives: ['同一人多次旅行會重複計入旅次。', '當日來回的旅遊也可能計入旅次。'], explanation: '旅次計算旅行次數，同一人旅行三次就是三旅次；不是在算有幾個不同的人去旅行，也不是旅館賺了多少錢。', investigate: '各地旅宿營收的變化方向一致。', reading: '「旅次」與「去旅遊的人數」，你會用哪個回答原本的問題？' },
@@ -145,7 +144,6 @@ const checks: Record<string, { claim: string; alternatives: string[]; explanatio
   '05': { claim: '起火原因占比就是一般住宅每年的起火機率。', alternatives: ['住宅火災與所有場所火災的範圍不同。', '原因占比的分母是已發生的住宅火災。'], explanation: '分母是 2022–2024 年統計到的住宅火災，不是全國住宅戶數；原因分布不等於住宅起火機率。', investigate: '不同屋齡住宅的起火原因分布相同。', reading: '這裡的百分比是在已發生的火災中比較，還是在所有住宅中比較？' },
   '06': { claim: '暴力犯罪發生數包括所有已報案與未報案的暴力事件。', alternatives: ['同一案件可能被持續追蹤報導。', '警政署暴力犯罪統計有固定的案類範圍。'], explanation: '同一案件可能被多次、跨媒體報導。報導篇數不能直接換成犯罪件數；本題限定警政署暴力犯罪。', investigate: '你的新聞接觸量與所在地的暴力犯罪發生數同步變化。', reading: '同一事件的追蹤報導，會不會讓你感覺發生了更多案件？' },
   '07': { claim: '平均經常性薪資可以直接當成多數人的實領薪資。', alternatives: ['經常性薪資與包含獎金的總薪資不同。', '平均數和中位數使用不同的計算方式。'], explanation: '把大家的薪水從低到高排好，中位數就是中間的位置；平均數則是把薪水全部加起來，再除以人數，會被高薪或低薪拉動。這兩個數字都不等於每月實際入帳的薪水。', investigate: '不同產業的經常性薪資中位數相同。', reading: '你想知道排在中間的人領多少，還是把所有薪水平均後是多少？' },
-  '08': { claim: '每一宅低度用電住宅都已經被逐戶確認空置。', alternatives: ['低度用電依指定月份與用電門檻判定。', '要算占多少，得先知道統計母體總共算了多少住宅。'], explanation: '這裡的「低度用電」是指 11、12 月平均每月用電不超過 60 度。用電少，不表示已經逐戶確認沒人住。', investigate: '低度用電住宅中有固定比例實際空置。', reading: '從用電量能知道什麼？又有哪些居住情況無法直接判定？' },
   '10': { claim: '年底裝置容量可以直接當成全年實際發電量。', alternatives: ['累計容量包含以前年度已裝設的容量。', '是否達標需要另比對目標及期限。'], explanation: '累計裝置容量描述年底已裝設的容量規模，不是當年新增量；發電量還與運轉時間及條件有關。', investigate: '實際發電量的變化幅度與裝置容量相同。', reading: '已裝設多少、實際發多少電、是否達到目標，分別需要什麼指標？' },
   '11': { claim: '國旅旅次占比與旅宿住房率可以直接當成同一指標。', alternatives: ['當日來回旅遊不一定使用旅宿客房。', '住房率的分母與旅次占比不同。'], explanation: '旅次占比比較旅行次數，住房率比較客房使用情況。即使都用百分比，計算對象與分母仍不同。', investigate: '各地可供客房量與房價對住房率的影響相同。', reading: '一次沒有住宿的旅行，會不會出現在旅次與住房率兩份統計中？' },
   '12': { claim: '兩項警方初步肇因件數能決定所有行人事故的最終責任。', alternatives: ['A1 與 A1+A2 是不同的事故範圍。', '初步肇因分類與司法最終責任認定不同。'], explanation: '這是警方初步記錄的主要原因，不是法院最後認定的責任。這兩種原因也沒有包含全部行人事故或所有責任因素。', investigate: '加入其他肇因與道路設計後，責任分布仍相同。', reading: '兩項登記分類涵蓋所有事故嗎？初判與最終責任有什麼差別？' },
@@ -178,15 +176,13 @@ function question(
   prompt: string,
   labels: string[],
   fact: string,
-  plainNote?: string,
-  termDetail?: string
+  plainNote?: string
 ): IntuitionQuestion {
   return {
     id,
     tag,
     prompt,
     plainNote,
-    termDetail,
     options: labels.map((label, i) => ({ id: String(i), label })),
     realityFact: fact,
   };
@@ -202,8 +198,7 @@ export const topicCases: ResearchCase[] = specs.map(spec => {
     knownFirst: spec.number === '07',
     points: s.points.map(p => ({ ...p,
       note: spec.number === '06' && p.label === '重大恐嚇取財' ? '原表為「—」；提供的製圖表以 0 顯示'
-        : (spec.number === '05' && p.label === '其他原因') || (spec.number === '08' && p.label === '其餘稅籍住宅')
-          || (spec.number === '11' && p.label === '有過夜')
+        : (spec.number === '05' && p.label === '其他原因') || (spec.number === '11' && p.label === '有過夜')
           ? '用 100% 減掉官方公布的其他占比算出，可能有四捨五入誤差' : undefined,
     })),
   }));
@@ -212,24 +207,20 @@ export const topicCases: ResearchCase[] = specs.map(spec => {
     const total = workbook.series[0].points.reduce((sum, p) => sum + p.value, 0);
     series.splice(0, series.length, { title: spec.chartTitle, unit: '件', kind: 'bar', predictionControl: 'slider', predictionMaximum: 30000, points: [{ label: '全年合計', value: total, note: '由提供的案類製圖值加總；重大恐嚇取財原表為「—」，未自行補入其他案件。' }] });
   }
-  const detailNote = `${spec.scope} ${spec.number === '06' ? workbook.meta['統計口徑與注意事項'].replace('七類合計', '指定案類合計') : workbook.meta['統計口徑與注意事項']}`;
   const questions = [
-    question('q1', '先猜結果', spec.q1, spec.options1, spec.finding, termNotes[spec.number]?.plain, detailNote),
+    question('q1', '先猜結果', spec.q1, spec.options1, spec.finding, termNotes[spec.number]?.plain),
     question('q2', spec.number === '06' ? '報導與件數' : '這個數字在算什麼', spec.q2, spec.options2, check.explanation, termNotes[spec.number]?.q2Plain),
     question('q3', '這樣說有根據嗎', '討論這項議題的統計資料時，下面哪一句話屬於「過度推論」？',
       [check.claim, ...check.alternatives], spec.limitation),
   ];
-  // 依案例調整排列；選項 ID 保持不變，核對答案不受顯示位置影響。
   questions.forEach((q, i) => { const shift = (Number(spec.number) + i) % q.options.length; q.options = [...q.options.slice(shift), ...q.options.slice(0, shift)]; });
   return {
     id: `topic-${spec.number}`, group: spec.group, title: spec.title, subtitle: spec.subtitle,
-    status: 'active', verificationStatus: 'verified', simulationBadgeText: '官方統計｜附計算說明',
-    period: workbook.meta['資料期間'], region: '臺灣', description: [spec.scope, spec.limitation],
+    period: workbook.meta['資料期間'], region: '臺灣',
     categories: [], articles: topicNews[spec.number], reflectionPrompts: [], intuitionQuestions: questions,
-    newsSampleMeta: { totalArticles: topicNews[spec.number].length, sampleUnit: '篇', source: '人工選錄公視新聞網與中央社相關報導', searchKeywords: [spec.title], notes: '這六篇是我們挑來一起讀的新聞，不能代表全部新聞的數量或比例。有些是同一事件的後續報導，有些年份或統計對象不同，各篇提醒會說明。' },
-    officialDataMeta: { totalAccidents: 0, officialUnit: series[0].unit, source: workbook.sources[0].title, definition: spec.scope, notes: spec.number === '06' ? workbook.meta['統計口徑與注意事項'].replace('七類合計', '指定案類合計') : workbook.meta['統計口徑與注意事項'] },
+    newsSampleMeta: { source: '人工選錄公視新聞網與中央社相關報導' },
+    officialDataMeta: { source: workbook.sources[0].title },
     topic: {
-      file: workbook.file, sha256: workbook.sha256, workbookUrl: resolvePublicUrl(workbook.workbookUrl),
       sources: workbook.sources.map(s => ({ ...s, url: resolvePublicUrl(s.url) })), series, supportingSeries, scope: spec.scope, finding: spec.finding,
       limitation: spec.limitation, furtherQuestion: spec.furtherQuestion,
       overclaim: check.claim, investigation: check.investigate, readingPrompt: check.reading,

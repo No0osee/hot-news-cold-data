@@ -43,6 +43,7 @@ export function TopicPredictionChart({
       : defaultGuesses()
   );
   const [revealed, setRevealed] = useState(initialRevealed);
+  const [tableOpen, setTableOpen] = useState(false);
   const rootWrapRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<HTMLDivElement>(null);
   const [chartWidth, setChartWidth] = useState(760);
@@ -80,12 +81,6 @@ export function TopicPredictionChart({
           { opacity: 0 },
           { opacity: 1, duration: 0.6 },
           0.15
-        )
-        .fromTo(
-          '.gsap-check-row',
-          { y: 10, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.35, stagger: 0.03 },
-          0.12
         );
     },
     { scope: rootWrapRef, dependencies: [revealed] }
@@ -98,7 +93,6 @@ export function TopicPredictionChart({
     return () => observer.disconnect();
   }, [revealed]);
   const maximum = series.predictionMaximum ?? (series.unit === '%' ? 100 : Math.ceil(Math.max(...series.points.map(p => p.value)) * 1.3 / 10) * 10);
-  // 針對折線圖：若玩家設定了最後一年（或任一年份），揭曉時或繪製折線時可線性補齊未填的中間年份
   const interpolatedGuesses = (() => {
     if (series.kind !== 'line') return guesses;
     const result = [...guesses];
@@ -125,6 +119,8 @@ export function TopicPredictionChart({
   const yTicks = getYAxisTicks(displayMaximum);
   const left = Math.max(38, format(displayMaximum).length * 7 + 14), right = chartWidth - 20, top = 35, bottom = 275;
   const slotWidth = (right - left) / series.points.length;
+  const maxBarLabelChars = Math.max(2, Math.floor(slotWidth / 13) - 2);
+  const hasTruncatedBarLabel = series.kind === 'bar' && !slider && series.points.some(p => p.label.length > maxBarLabelChars);
   const x = (i: number) => left + (right - left) * (i + 0.5) / series.points.length;
   const y = (n: number) => bottom - (bottom - top) * Math.max(0, Math.min(displayMaximum, n)) / displayMaximum;
   const distribution = series.unit === '%' && series.kind === 'bar';
@@ -139,24 +135,20 @@ export function TopicPredictionChart({
     if (i === 0 && (series.kind === 'line' || series.knownFirst)) return;
     if (autoRemainder) {
       if (i === remainderIndex) return;
-      setGuesses(previous => {
-        const next = [...previous];
-        const otherTotal = previous.slice(0, remainderIndex).reduce<number>((sum, n, index) => sum + (index === i ? 0 : n ?? 0), 0);
-        next[i] = value === null || !Number.isFinite(value) ? null : Math.round(Math.max(0, Math.min(100 - otherTotal, value)) * 100) / 100;
-        const selected = next.slice(0, remainderIndex);
-        next[remainderIndex] = selected.every(n => n !== null)
-          ? Math.round((100 - selected.reduce<number>((sum, n) => sum + (n ?? 0), 0)) * 100) / 100
-          : null;
-        onDraftChange?.({ guesses: next, revealed });
-        return next;
-      });
+      const next = [...guesses];
+      const otherTotal = guesses.slice(0, remainderIndex).reduce<number>((sum, n, index) => sum + (index === i ? 0 : n ?? 0), 0);
+      next[i] = value === null || !Number.isFinite(value) ? null : Math.round(Math.max(0, Math.min(100 - otherTotal, value)) * 100) / 100;
+      const selected = next.slice(0, remainderIndex);
+      next[remainderIndex] = selected.every(n => n !== null)
+        ? Math.round((100 - selected.reduce<number>((sum, n) => sum + (n ?? 0), 0)) * 100) / 100
+        : null;
+      setGuesses(next);
+      onDraftChange?.({ guesses: next, revealed });
       return;
     }
-    setGuesses(previous => {
-      const next = previous.map((n, index) => index === i ? value : binary ? value === null ? null : 100 - value : n);
-      onDraftChange?.({ guesses: next, revealed });
-      return next;
-    });
+    const next = guesses.map((n, index) => index === i ? value : binary ? value === null ? null : 100 - value : n);
+    setGuesses(next);
+    onDraftChange?.({ guesses: next, revealed });
   };
   const draw = (event: PointerEvent<SVGSVGElement>) => {
     if (revealed) return;
@@ -168,7 +160,6 @@ export function TopicPredictionChart({
   };
   const sliderPresets = [500, 1500, 5000, 15000, 30000].filter(v => v <= maximum);
 
-  // 建立折線圖兩條線（預測折線 vs 官方折線）之間的塗色差距路徑（支援交叉點自動切分三角形，確保 100% 塗滿不破洞）
   const buildLineGapPath = () => {
     if (series.kind !== 'line' || !revealed) return '';
     const segments: string[] = [];
@@ -207,6 +198,7 @@ export function TopicPredictionChart({
           onClick={() => {
             const reset = defaultGuesses();
             setRevealed(false);
+            setTableOpen(false);
             setGuesses(reset);
             onDraftChange?.({ guesses: reset, revealed: false });
           }}
@@ -216,8 +208,8 @@ export function TopicPredictionChart({
         </button>
       )}
     </div>
-    <p className="text-sm text-zinc-700">{revealed ? (series.kind === 'line' ? '橘色虛線是你的預測，藍色實線是資料值，兩線中間塗滿區域為預測與實際資料的差距。' : '橘色是你的預測，藍色是資料值。') : slider ? '左右拖動拉桿、點選下方快速刻度或直接輸入數字，選出你認為一整年發生的件數，再揭曉官方資料。預測不計分。' : series.kind === 'line' ? `第一年已提供。請在下圖 ${series.points.at(-1)!.label} 的位置點一下或拖動，猜猜最後一年的數字（未逐年點畫的中間年份會自動連成趨勢線，也可在下方逐年微調）。預測不計分。` : series.knownFirst ? '平均數已提供作為參考，請預測中位數。預測不計分。' : binary ? '預測其中一類的占比，另一類會自動補足至 100%。預測不計分。' : '在下圖各類別的位置點一下或拖動，畫出你猜的數字；也可以逐項輸入，再揭曉資料。預測不計分。'}</p>
-    <p className="text-xs text-zinc-600">預測範圍：0–{format(maximum)} {series.unit}。{autoRemainder ? `先預測前 ${remainderIndex} 項，最後一項會自動補足至 100%；前面各項合計不可超過 100%。` : distribution && '各類合計須為 100%（容許 0.1 個百分點的四捨五入誤差）。'}</p>
+    <p className="text-sm text-zinc-700">{revealed ? (series.kind === 'line' ? '橘虛線：你的預測 ｜ 藍實線：官方資料 ｜ 著色區：差距' : '橘色：你的預測 ｜ 藍色：官方資料') : slider ? '拖動拉桿、點選刻度或輸入全年件數，再揭曉資料（不計分）。' : series.kind === 'line' ? `起點已提供，請在 ${series.points.at(-1)!.label} 點擊或拖動預測終點（不計分）。` : series.knownFirst ? '平均數已提供，請預測中位數（不計分）。' : binary ? '預測其中一類占比，另一類自動補足 100%（不計分）。' : '點擊圖表或直接輸入預測值，再揭曉資料（不計分）。'}</p>
+    <p className="text-xs text-zinc-600">範圍：0–{format(maximum)} {series.unit}{autoRemainder ? `（前 ${remainderIndex} 項合計 ≤ 100%，末項自動補足）` : distribution ? '（合計須為 100%）' : ''}</p>
     {slider && <div className="bg-[#f4ebd0] border-2 border-[#c5b596] p-5 md:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label htmlFor="total-prediction-slider" className="block text-sm font-bold">你的預測：全年合計</label>
@@ -416,24 +408,65 @@ export function TopicPredictionChart({
                   fill="#52525b"
                 >
                   <title>{p.label}</title>
-                  {`${i + 1}. ${truncate(p.label, Math.max(2, Math.floor(slotWidth / 13) - 2))}`}
+                  {`${i + 1}. ${truncate(p.label, maxBarLabelChars)}`}
                 </text>
               </g>
             );
           }
 
+          const isFirstLinePt = i === 0;
+          const isLastLinePt = i === series.points.length - 1;
+          const realValY = y(p.value);
+          const guessValY = guessVal !== null ? y(guessVal) : realValY;
+          const lineLabelsClose = revealed && isLastLinePt && guessVal !== null && Math.abs(realValY - guessValY) < 18;
+          const clampLineTextY = (rawY: number) => Math.max(14, Math.min(bottom - 6, rawY));
+          const realLineTextY = clampLineTextY(
+            lineLabelsClose
+              ? p.value >= (guessVal ?? 0) ? realValY - 10 : realValY + 16
+              : realValY - 10
+          );
+          const guessLineTextY = clampLineTextY(
+            lineLabelsClose
+              ? (guessVal ?? 0) > p.value ? guessValY - 10 : guessValY + 16
+              : guessValY - 10
+          );
+
           return (
             <g key={p.label}>
-              {revealed && <circle className="gsap-official-dot" cx={cx} cy={y(p.value)} r="4" fill="#0369a1" />}
+              {revealed && <circle className="gsap-official-dot" cx={cx} cy={realValY} r="4" fill="#0369a1" />}
               {guessVal !== null && (
                 <circle
                   cx={cx}
-                  cy={y(guessVal)}
+                  cy={guessValY}
                   r={guesses[i] !== null ? 5 : 3.5}
                   fill={guesses[i] !== null ? '#b45309' : '#ffffff'}
                   stroke={guesses[i] !== null ? '#ffffff' : '#b45309'}
                   strokeWidth={1.5}
                 />
+              )}
+              {revealed && (isFirstLinePt || isLastLinePt) && (
+                <text
+                  x={isLastLinePt ? Math.min(cx, right - 6) : Math.max(cx, left + 6)}
+                  y={realLineTextY}
+                  textAnchor={isLastLinePt ? 'end' : 'start'}
+                  fontSize="11"
+                  fontWeight="700"
+                  fill="#075985"
+                >
+                  {format(p.value)}
+                </text>
+              )}
+              {revealed && isLastLinePt && guessVal !== null && (
+                <text
+                  x={Math.min(cx, right - 6)}
+                  y={guessLineTextY}
+                  textAnchor="end"
+                  fontSize="11"
+                  fontWeight="700"
+                  fill="#92400e"
+                >
+                  {format(guessVal)}
+                </text>
               )}
               <text
                 x={cx}
@@ -451,6 +484,21 @@ export function TopicPredictionChart({
       </svg>
       </div>
     </div>}
+    {revealed && series.kind === 'line' && (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-zinc-800 px-1">
+        <span>{series.points[0].label}：{format(series.points[0].value)} {series.unit}（已知）</span>
+        <span>
+          {series.points.at(-1)!.label}：你的預測 {effectiveGuesses.at(-1) !== null ? format(effectiveGuesses.at(-1)!) : '未預測'} {series.unit} ／ 官方資料 <strong className="text-sky-900">{format(series.points.at(-1)!.value)} {series.unit}</strong>
+        </span>
+      </div>
+    )}
+    {revealed && hasTruncatedBarLabel && (
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-700 px-1">
+        {series.points.map((p, i) => (
+          <span key={p.label}>{i + 1}. {p.label}</span>
+        ))}
+      </div>
+    )}
     {!slider && !revealed && <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3">
       {series.points.map((p, i) => series.kind === 'line' && i > 0 && i < series.points.length - 1 ? null : <label key={p.label} className="flex justify-between items-center gap-2 text-xs sm:text-sm bg-[#f4ebd0] p-2.5 sm:p-3 border border-[#c5b596] min-w-0 overflow-hidden">
         <span className={`font-bold text-zinc-900 min-w-0 ${series.kind === 'line' ? 'whitespace-nowrap' : ''}`}>{series.kind === 'bar' ? `${i + 1}. ` : ''}{p.label}{i === 0 && (series.kind === 'line' || series.knownFirst) ? '（已知）' : ''}</span>
@@ -477,6 +525,7 @@ export function TopicPredictionChart({
         type="button"
         onClick={() => {
           const reset = defaultGuesses();
+          setTableOpen(false);
           setGuesses(reset);
           onDraftChange?.({ guesses: reset, revealed: false });
         }}
@@ -484,36 +533,60 @@ export function TopicPredictionChart({
       >
         {slider ? '重設預測' : '重畫預測'}
       </button>
-      <span className="text-sm" aria-live="polite">{!inRange ? '有數字超出預測範圍，請調整後再揭曉。' : pending.length ? `還沒預測：${pending.map(p => p.label).join('、')}。` : distribution ? `目前合計：${format(total)}%${complete ? '，可以揭曉。' : '，請調整為 100%。'}` : '預測完成，可以揭曉。'}</span>
+      <span className="text-sm" aria-live="polite">{!inRange ? '數值超出範圍，請調整。' : pending.length ? `尚缺：${pending.map(p => p.label).join('、')}` : distribution ? `合計 ${format(total)}%${complete ? '，可揭曉' : '（須為 100%）'}` : '可揭曉資料。'}</span>
     </div>}
-    {revealed && <div className="overflow-x-auto select-text">
-      <table className="w-full text-sm border-collapse"><caption className="text-left py-2 font-bold">逐項核對（單位：{series.unit}）</caption>
-        <thead><tr className="bg-[#e9ddbc]"><th className="p-2 text-left">年份／類別</th><th>你的預測</th><th>資料值</th></tr></thead>
-        <tbody>{series.points.map((p, i) => {
-          const isKnownStart = i === 0 && (series.kind === 'line' || series.knownFirst);
-          const isInterpolated = series.kind === 'line' && i > 0 && guesses[i] === null && effectiveGuesses[i] !== null;
-          return (
-            <tr key={p.label} className="gsap-check-row border-b border-[#c5b596]">
-              <th className="p-2 text-left font-normal">
-                {p.label}
-                {p.note && <p className="text-xs text-zinc-600">{p.note}</p>}
-              </th>
-              <td className={`text-center ${isKnownStart || isInterpolated ? 'text-zinc-500' : 'text-amber-800 font-bold'}`}>
-                {isKnownStart
-                  ? `${format(p.value)}（已知參考）`
-                  : effectiveGuesses[i] === null
-                    ? '未預測'
-                    : isInterpolated
-                      ? `${format(effectiveGuesses[i]!)}（系統補線）`
-                      : format(effectiveGuesses[i]!)}
-              </td>
-              <td className="text-center text-sky-800 font-bold">
-                {p.note?.startsWith('原表') ? '—（製圖值 0）' : format(p.value)}
-              </td>
-            </tr>
-          );
-        })}</tbody>
-      </table>
-    </div>}
+    {revealed && (
+      <div className="border border-[#c5b596] rounded-xs bg-[#fdfbf3]">
+        <button
+          type="button"
+          aria-expanded={tableOpen}
+          onClick={() => setTableOpen(v => !v)}
+          className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left text-sm font-bold text-zinc-900 hover:bg-[#f4ebd0]/80 cursor-pointer transition-colors"
+        >
+          <span>逐項核對（單位：{series.unit}）</span>
+          <span className="text-xs font-bold text-[#8d2e25] shrink-0 whitespace-nowrap">
+            {tableOpen ? '收合 ▴' : '查看完整數據 ▾'}
+          </span>
+        </button>
+        {tableOpen && (
+          <div className="border-t border-[#c5b596] overflow-x-auto select-text">
+            <table className="w-full text-xs sm:text-sm border-collapse">
+              <caption className="sr-only">逐項核對（單位：{series.unit}）</caption>
+              <thead>
+                <tr className="bg-[#e9ddbc] text-zinc-900">
+                  <th className="p-2.5 text-left">年份／類別</th>
+                  <th className="p-2.5 text-center whitespace-nowrap">你的預測</th>
+                  <th className="p-2.5 text-center whitespace-nowrap">資料值</th>
+                </tr>
+              </thead>
+              <tbody>{series.points.map((p, i) => {
+                const isKnownStart = i === 0 && (series.kind === 'line' || series.knownFirst);
+                const isInterpolated = series.kind === 'line' && i > 0 && guesses[i] === null && effectiveGuesses[i] !== null;
+                return (
+                  <tr key={p.label} className="border-b border-[#c5b596] last:border-b-0">
+                    <th className="p-2.5 text-left font-normal">
+                      {p.label}
+                      {p.note && <p className="text-xs text-zinc-600">{p.note}</p>}
+                    </th>
+                    <td className={`p-2.5 text-center ${isKnownStart || isInterpolated ? 'text-zinc-500' : 'text-amber-800 font-bold'}`}>
+                      {isKnownStart
+                        ? `${format(p.value)}（已知參考）`
+                        : effectiveGuesses[i] === null
+                          ? '未預測'
+                          : isInterpolated
+                            ? `${format(effectiveGuesses[i]!)}（系統補線）`
+                            : format(effectiveGuesses[i]!)}
+                    </td>
+                    <td className="p-2.5 text-center text-sky-800 font-bold">
+                      {p.note?.startsWith('原表') ? '—（製圖值 0）' : format(p.value)}
+                    </td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    )}
   </div>;
 }

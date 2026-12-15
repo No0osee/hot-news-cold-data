@@ -46,10 +46,8 @@ export function SceneNewsReading({ researchCase, observation, onSubmit }: Props)
       className="min-h-screen flex flex-col items-center p-4 md:p-8 pb-24"
     >
       <div ref={boardRef} className="relative z-10 w-full max-w-4xl mt-20 sm:mt-16 mb-8">
-        {/* Main Document Board */}
         <div className="bg-[#fcf8e3] border-4 border-[#8c734b] p-5 md:p-8 shadow-[8px_8px_0_0_rgba(0,0,0,0.85)] rounded-sm text-zinc-900">
-          
-          {/* Header */}
+
           <div className="border-b-2 border-[#8c734b] pb-4 mb-5">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span className="text-xs font-mono text-zinc-700 bg-amber-100/90 px-2.5 py-0.5 border border-amber-300 font-bold">
@@ -67,7 +65,6 @@ export function SceneNewsReading({ researchCase, observation, onSubmit }: Props)
             </p>
           </div>
 
-          {/* Clean News Cards List (Title & Link Only) */}
           <div className="space-y-3.5 mb-6">
             {articles.map((article, idx) => (
               <div
@@ -96,7 +93,6 @@ export function SceneNewsReading({ researchCase, observation, onSubmit }: Props)
             ))}
           </div>
 
-          {/* Submit / Proceed Action */}
           <div className="pt-4 border-t-2 border-[#8c734b] flex justify-end">
             <button
               type="button"

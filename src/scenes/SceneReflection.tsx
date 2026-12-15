@@ -2,9 +2,8 @@ import { useState, useRef } from 'react';
 import { motion } from 'motion/react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { ArrowLeft, ArrowRight, RefreshCw, Compass, HelpCircle, CheckCircle2, XCircle, Target, Award } from 'lucide-react';
-import type { ResearchCase, IntuitionAnswerRecord, NewsObservation } from '../types/game';
-import { elderlyImpressionLabel } from '../data/impressions';
+import { ArrowLeft, ArrowRight, RefreshCw, Compass, HelpCircle } from 'lucide-react';
+import type { ResearchCase, IntuitionAnswerRecord } from '../types/game';
 import { evaluateIntuitionRecord } from '../utils/scoring';
 
 gsap.registerPlugin(useGSAP);
@@ -12,12 +11,10 @@ gsap.registerPlugin(useGSAP);
 interface Props {
   researchCase: ResearchCase;
   intuitionAnswers: IntuitionAnswerRecord | null;
-  observation: NewsObservation;
   initialReflectionDraft?: { answers?: Record<string, string>; checked?: boolean } | null;
   onReflectionDraftChange?: (draft: { answers: Record<string, string>; checked: boolean }) => void;
   onCompleteReflection?: (score: { correct: number; total: number; answers: Record<string, string> }) => void;
   isAllIslandsCompleted?: boolean;
-  onOpenSummary?: () => void;
   nextIsland?: { id: string; title: string } | null;
   onGoNextIsland?: () => void;
   reset: () => void;
@@ -28,102 +25,57 @@ const CASE1_QUESTIONS = [
   {
     id: 's1',
     stage: '第 1 題 ｜ 四篇新聞，就是四場事故？',
-    claim: '「在新聞版面上看到四篇高齡車禍報導，就代表現實中一定發生了四起獨立事故！」',
-    claimContext: '從報導篇數推論事故件數的常見誤區',
+    claim: '「看到四篇高齡車禍報導，就代表一定發生了四起獨立事故！」',
+    claimContext: '混淆報導篇數與事故件數',
     correctType: 'b',
     options: [
-      { type: 'a', label: '對，每篇新聞都必然對應一件不同的事故' },
-      { type: 'b', label: '不對，同一件重大事故（如三峽事故）往往會衍生事發、換照檢討等多篇報導' },
-      { type: 'c', label: '無法判斷，因為新聞不會記載事故地點與案情' }
+      { type: 'a', label: '對，每篇新聞對應一件不同事故' },
+      { type: 'b', label: '不對，同一重大事故（如三峽事故）常衍生多篇報導' },
+      { type: 'c', label: '無法判斷，新聞不會記載地點與案情' }
     ],
-    explanation: '單一重大事故常衍生事故進展、換照檢討與政策回應等多篇報導。在先前的六篇報導示例中，四篇高齡報導其實只涉及兩起事故（其中三篇都是同一件三峽事故）。因此「新聞報導篇數」與「獨立事故件數」必須分開計算。'
+    explanation: '單一重大事故常衍生事發、換照檢討等多篇報導。在六篇報導示例中，四篇高齡報導其實只涉及兩起事故（三篇為同一件三峽事故），報導篇數與事故件數須分開看。'
   },
   {
     id: 's2',
     stage: '第 2 題 ｜ 改換照制度，就能解決車禍問題？',
-    claim: '「重大車禍引發民怨，只要政府把換照年齡降到 70 歲並嚴格體檢，就能解決臺灣主要車禍問題！」',
-    claimContext: '常見於重大事故後新聞名嘴與社評的修法訴求',
+    claim: '「把換照年齡降到 70 歲並嚴格體檢，就能解決臺灣主要車禍問題！」',
+    claimContext: '重大事故後常見的政策推論',
     correctType: 'a',
     options: [
-      { type: 'a', label: '事故登記分布不足以證明換照政策能解決主要車禍問題，還需要政策成效等證據' },
-      { type: 'b', label: '論述完全正確，高齡換照是目前解決車禍最主要的靈丹妙藥' },
-      { type: 'c', label: '警政署根本沒有高齡事故統計，這是憑空捏造的新聞' }
+      { type: 'a', label: '事故登記分布不足以證明換照能解決主要車禍問題，還需成效證據' },
+      { type: 'b', label: '完全正確，高齡換照是目前解決車禍的主藥方' },
+      { type: 'c', label: '警政署根本沒有高齡事故統計' }
     ],
-    explanation: '高齡組佔本專題三組第一當事者紀錄的 16.2%，描述的是登記分布，並不能直接判定換照政策的成效或重要性。要評估政策能減少多少傷害，還需事故嚴重程度、各年齡層開車的頻率、里程，以及政策實施前後的事故變化等資料。'
+    explanation: '高齡組佔三組第一當事者紀錄的 16.2%，僅顯示登記分布，無法直接推論換照成效；評估政策仍需事故嚴重度、行駛里程與實施前後變化等資料。'
   },
   {
     id: 's3',
     stage: '第 3 題 ｜ 幾場事故，能代表所有長輩？',
-    claim: '「新聞常報導老人家開車暴衝、踩錯油門撞進超商，這證明高齡駕駛普遍都有這種危險駕駛習慣！」',
-    claimContext: '常見於重大車禍報導後的以偏概全直覺',
+    claim: '「新聞常報老人暴衝撞超商，證明高齡駕駛普遍都有這習慣！」',
+    claimContext: '由新聞個案推論全體族群',
     correctType: 'a',
     options: [
-      { type: 'a', label: '不對，少數新聞個案不能證明整個高齡族群普遍有相同的駕駛習慣' },
-      { type: 'b', label: '論述完全正確，既然新聞頻繁報導，就代表絕大多數長輩開車都有暴衝習慣' },
-      { type: 'c', label: '說法正確，因為高齡者生理機能退化，日常上路必然全部都會踩錯踏板' }
+      { type: 'a', label: '不對，少數個案不能代表整個高齡族群的駕駛常態' },
+      { type: 'b', label: '完全正確，既然常報導就代表多數長輩如此' },
+      { type: 'c', label: '正確，高齡者上路必然都會踩錯踏板' }
     ],
-    explanation: '鮮明的事故報導可能使個案更容易被想起，但少數新聞個案不足以證明整個高齡族群普遍有相同的駕駛習慣。判斷群體常態仍需相應的整體資料。'
-  }
-];
-
-const CASE2_QUESTIONS = [
-  {
-    id: 's1',
-    stage: '第 1 題 ｜ 新聞檢索量等於執法取締規模？',
-    claim: '「OpView 資料庫中酒駕新聞檢索量是無照的 7.1 倍，證明警察實際取締酒駕的件數也比無照多 7 倍！」',
-    claimContext: '將媒體報導聲量直接等同於行政執法件數',
-    correctType: 'b',
-    options: [
-      { type: 'a', label: '對，新聞檢索比例永遠等於警方實際取締比例' },
-      { type: 'b', label: '不對，新聞檢索量反映媒體關注度，不能直接推論官方執法取締規模' },
-      { type: 'c', label: '無法比較，因為警方從不統計酒駕取締件數' }
-    ],
-    explanation: '媒體選題受戲劇性與道德譴責焦點影響；官方取締則依行政稽查紀錄。114 年警政署酒駕取締 56,303 件，而公路局道交 21 條四欄無照取締合計達 147,668 件，兩者與新聞聲量方向相反。'
-  },
-  {
-    id: 's2',
-    stage: '第 2 題 ｜ 不同機關的取締統計可以直接相加算占比？',
-    claim: '「把警政署酒駕 56,303 件跟公路局無照 147,668 件加起來當分母，就能算出全國所有違規中無照占 72.4%！」',
-    claimContext: '跨機關、不同統計口徑數值強行合併的誤區',
-    correctType: 'a',
-    options: [
-      { type: 'a', label: '不對，兩者主管機關與統計範圍不同（且公路局四欄非全國無照總數），不可直接相加算母體占比' },
-      { type: 'b', label: '完全正確，只要單位都是「件」就能直接相加算出全國比例' },
-      { type: 'c', label: '應該把新聞篇數跟取締件數全部加在一起算百分比' }
-    ],
-    explanation: '警政署酒駕為全國警察機關取締總量，而公路局 147,668 件僅為道交 21 條特定四欄合計（非全國總數），且同一案件可能同時涉酒駕與無照，不能直接相加當成互斥母體。'
-  },
-  {
-    id: 's3',
-    stage: '第 3 題 ｜ 無照駕駛都只是未成年青少年？',
-    claim: '「既然重大新聞常看到少年無照偷開車釀禍，代表無照駕駛問題只要管好未成年學生就能解決！」',
-    claimContext: '由單一高張力個案窄化結構性問題',
-    correctType: 'a',
-    options: [
-      { type: 'a', label: '不對，無照駕駛還包含成年人駕照遭吊扣銷後仍上路、高齡未換照及偏鄉交通缺乏等多元成因' },
-      { type: 'b', label: '對，成年人絕對不會發生無照駕駛違規' },
-      { type: 'c', label: '只要提高罰鍰金額就不需要檢視駕訓與公共運輸配套' }
-    ],
-    explanation: '新聞偏好報導吸睛的青少年個案，但實務上無照違規涵蓋駕照吊銷後再犯、逾期未換照與非都會區代步需求，需針對不同成因設計配套。'
+    explanation: '鮮明的報導會讓人對個案印象深刻，但少數新聞事件不足以推論全體長輩的駕駛習慣，仍需看整體統計分布。'
   }
 ];
 
 export function SceneReflection({
   researchCase,
   intuitionAnswers,
-  observation,
   initialReflectionDraft,
   onReflectionDraftChange,
   onCompleteReflection,
   isAllIslandsCompleted,
-  onOpenSummary,
   nextIsland,
   onGoNextIsland,
   reset,
   restart,
 }: Props) {
-  const isCase2 = researchCase.id === 'unlicensed_vs_dui';
-  const judgmentItems = isCase2 ? CASE2_QUESTIONS : CASE1_QUESTIONS;
+  const judgmentItems = CASE1_QUESTIONS;
   const boardRef = useRef<HTMLDivElement>(null);
 
   useGSAP(
@@ -141,17 +93,22 @@ export function SceneReflection({
   const [userJudgments, setUserJudgments] = useState<Record<string, string>>(
     () => initialReflectionDraft?.answers ?? {}
   );
+  const [openExplanationIds, setOpenExplanationIds] = useState<Record<string, boolean>>({});
 
   const answeredCount = judgmentItems.filter(item => Boolean(userJudgments[item.id])).length;
   const isReflectionCompleted = answeredCount >= judgmentItems.length;
   const correctCount = judgmentItems.filter(item => userJudgments[item.id] === item.correctType).length;
-  const allCorrect = correctCount === judgmentItems.length;
 
   const intuitionEval = evaluateIntuitionRecord(researchCase, intuitionAnswers);
 
   const handleSelectJudgment = (questionId: string, optionType: string) => {
     const next = { ...userJudgments, [questionId]: optionType };
     setUserJudgments(next);
+    setOpenExplanationIds(prev => {
+      const updated = { ...prev };
+      delete updated[questionId];
+      return updated;
+    });
     const nextAnsweredCount = judgmentItems.filter(item => Boolean(next[item.id])).length;
     const nowComplete = nextAnsweredCount >= judgmentItems.length;
     onReflectionDraftChange?.({ answers: next, checked: nowComplete });
@@ -174,78 +131,72 @@ export function SceneReflection({
       className="min-h-screen flex flex-col items-center p-4 md:p-8 pb-24"
     >
       <div ref={boardRef} className="relative z-10 w-full max-w-4xl mt-20 sm:mt-16 mb-6">
-        <div className="bg-[#fcf8e3] border-4 border-[#8c734b] p-5 md:p-10 shadow-[8px_8px_0_0_rgba(0,0,0,0.85)] rounded-sm text-zinc-900 space-y-7">
-          
-          {/* Header */}
-          <div className="border-b-2 border-[#8c734b] pb-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <span className={`text-xs font-mono font-bold px-2.5 py-0.5 rounded border ${
-                isReflectionCompleted
-                  ? 'bg-emerald-100 text-emerald-900 border-emerald-400'
-                  : 'bg-amber-100 text-zinc-800 border-amber-300'
-              }`}>
-                {isReflectionCompleted ? '已完成本島挑戰' : `判讀進度：${answeredCount} / ${judgmentItems.length} 題`}
-              </span>
-            </div>
+        <div className="bg-[#fcf8e3] border-4 border-[#8c734b] p-5 md:p-8 shadow-[8px_8px_0_0_rgba(0,0,0,0.85)] rounded-sm text-zinc-900 space-y-5">
 
-            <h2 className="text-2xl md:text-4xl font-black font-serif text-zinc-950 flex items-center gap-3">
-              <Compass className="text-[#8d2e25]" size={34} />
+          <div className="border-b-2 border-[#8c734b] pb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-2xl md:text-3xl font-black font-serif text-zinc-950 flex items-center gap-2.5">
+              <Compass className="text-[#8d2e25] shrink-0" size={28} />
               <span>看完之後，哪些說法有根據？</span>
             </h2>
 
-            <p className="text-sm md:text-base text-zinc-700 mt-2 leading-relaxed">
-              請完成下方 {judgmentItems.length} 題判讀練習。<strong>全部作答後，這座島嶼就會正式插旗並更新你的識讀成果！</strong>
-            </p>
+            <span className={`text-xs font-mono font-bold px-2.5 py-0.5 rounded-xs border ${
+              isReflectionCompleted
+                ? 'bg-[#edf5f0] text-[#1b4332] border-[#2a6f52]/50'
+                : 'bg-amber-100/80 text-zinc-800 border-[#c5b596]'
+            }`}>
+              {isReflectionCompleted ? '已完成本島挑戰' : `判讀進度：${answeredCount} / ${judgmentItems.length} 題`}
+            </span>
           </div>
 
-          {/* Section: Interactive Post-test */}
-          <div className="bg-[#f7f2e4] p-4 md:p-6 border-2 border-[#8c734b] rounded shadow-inner space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#8c734b]/40 pb-2">
-              <h3 className="text-base md:text-lg font-black font-serif text-zinc-950 flex items-center gap-2">
-                <Target className="text-[#8d2e25]" size={20} />
-                <span>判讀練習：新聞篇數與事故資料</span>
-              </h3>
-            </div>
+          <p className="text-sm text-zinc-700 leading-relaxed">
+            只靠剛才的新聞與資料，這三句話成立嗎？點選即看解析，完成 {judgmentItems.length} 題即插旗。
+          </p>
 
-            <p className="text-xs md:text-sm text-zinc-700 leading-relaxed font-sans">
-              看看下面三句話。<strong>只靠剛才的新聞和資料，真的能這樣說嗎？</strong>每題選一個答案，就會看到解釋。
-            </p>
+          <div className="space-y-3">
+            {judgmentItems.map((s) => {
+              const selected = userJudgments[s.id];
+              const isCorrect = selected === s.correctType;
+              const isExpOpen = openExplanationIds[s.id] ?? !isCorrect;
+              const selectedOpt = s.options.find(o => o.type === selected);
+              const correctOpt = s.options.find(o => o.type === s.correctType);
 
-            <div className="space-y-4">
-              {judgmentItems.map((s) => {
-                const selected = userJudgments[s.id];
-                const isCorrect = selected === s.correctType;
+              return (
+                <div
+                  key={s.id}
+                  className={`gsap-reflect-item bg-[#fdfbf3] p-4 border border-[#c5b596] border-l-4 rounded-xs space-y-2.5 ${
+                    !selected
+                      ? 'border-l-[#8c734b]'
+                      : isCorrect
+                        ? 'border-l-[#2a6f52]'
+                        : 'border-l-[#8d2e25]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-zinc-700">
+                      {s.stage}
+                    </span>
+                    <span className="text-zinc-500">
+                      {s.claimContext}
+                    </span>
+                  </div>
 
-                return (
-                  <div
-                    key={s.id}
-                    className="gsap-reflect-item bg-white p-4 md:p-5 border-2 border-zinc-400 rounded shadow-sm space-y-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="px-2.5 py-0.5 bg-zinc-800 text-yellow-300 text-xs font-mono font-black rounded">
-                        {s.stage}
-                      </span>
-                      <span className="text-[11px] font-mono text-zinc-500">
-                        {s.claimContext}
-                      </span>
-                    </div>
+                  <div className="text-base md:text-lg font-bold text-zinc-950 font-serif leading-relaxed">
+                    {s.claim}
+                  </div>
 
-                    <div className="p-3 bg-amber-50/90 border-l-4 border-[#8c734b] text-sm md:text-base font-bold text-zinc-950 font-serif leading-relaxed">
-                      {s.claim}
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
+                  <div className="flex flex-col md:flex-row md:items-center gap-2 pt-0.5">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2 flex-1">
                       {s.options.map(opt => {
                         const isThisSelected = selected === opt.type;
-                        let btnStyle = 'bg-zinc-50 hover:bg-amber-50 border-zinc-300 text-zinc-800 shadow-sm';
+                        let btnStyle = 'bg-white hover:bg-amber-50/70 border-[#c5b596] text-zinc-900';
 
                         if (selected) {
                           if (opt.type === s.correctType) {
-                            btnStyle = 'bg-emerald-100 border-emerald-600 text-emerald-950 font-black ring-2 ring-emerald-500';
+                            btnStyle = 'bg-[#edf5f0] border-[#2a6f52] text-[#1b4332] font-bold';
                           } else if (isThisSelected) {
-                            btnStyle = 'bg-rose-100 border-rose-500 text-rose-950 font-bold';
+                            btnStyle = 'bg-[#fbf2f0] border-[#b83728] text-[#8d2e25]';
                           } else {
-                            btnStyle = 'opacity-50 bg-zinc-100 border-zinc-200 text-zinc-500';
+                            btnStyle = 'bg-transparent border-[#d6cbb9] text-zinc-400';
                           }
                         }
 
@@ -254,98 +205,129 @@ export function SceneReflection({
                             key={opt.type}
                             type="button"
                             onClick={() => handleSelectJudgment(s.id, opt.type)}
-                            className={`p-3 text-xs md:text-sm rounded border-2 transition-all cursor-pointer text-left flex items-start gap-2 ${btnStyle}`}
+                            className={`p-3 text-xs md:text-sm rounded-xs border transition-colors cursor-pointer text-left flex items-start gap-1.5 ${btnStyle}`}
                           >
+                            {selected && opt.type === s.correctType && (
+                              <span className="shrink-0 font-bold" aria-hidden="true">✓</span>
+                            )}
+                            {selected && isThisSelected && opt.type !== s.correctType && (
+                              <span className="shrink-0 font-bold" aria-hidden="true">✕</span>
+                            )}
                             <span>{opt.label}</span>
                           </button>
                         );
                       })}
                     </div>
 
-                    {selected && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        className={`p-3.5 rounded border text-xs md:text-sm leading-relaxed space-y-1 ${
-                          isCorrect
-                            ? 'bg-emerald-50 border-emerald-400 text-emerald-950'
-                            : 'bg-amber-50 border-amber-400 text-amber-950'
-                        }`}
+                    {selected && isCorrect && (
+                      <button
+                        type="button"
+                        aria-expanded={isExpOpen}
+                        aria-controls={`reflect-exp-${s.id}`}
+                        onClick={() =>
+                          setOpenExplanationIds(prev => ({
+                            ...prev,
+                            [s.id]: !(prev[s.id] ?? false),
+                          }))
+                        }
+                        className="self-end md:self-center shrink-0 px-2.5 py-1.5 text-xs font-bold text-zinc-700 hover:text-zinc-950 hover:bg-[#f4ebd0]/70 rounded-xs cursor-pointer transition-colors whitespace-nowrap"
                       >
-                        <div className="font-black flex items-center gap-1.5">
-                          {isCorrect ? (
-                            <>
-                              <CheckCircle2 size={16} className="text-emerald-700 shrink-0" />
-                              <span>✓ 答對了，看看原因</span>
-                            </>
-                          ) : (
-                            <>
-                              <XCircle size={16} className="text-rose-700 shrink-0" />
-                              <span>再想一想，看看下面的解釋：</span>
-                            </>
-                          )}
-                        </div>
-                        <p className="font-sans pt-1 text-zinc-800">
-                          {s.explanation}
-                        </p>
-                      </motion.div>
+                        {isExpOpen ? '收合 ▴' : '查看解析 ▾'}
+                      </button>
                     )}
                   </div>
-                );
-              })}
-            </div>
+
+                  {selected && isCorrect && isExpOpen && (
+                    <p
+                      id={`reflect-exp-${s.id}`}
+                      className="font-sans pt-2.5 border-t border-[#e5dccb] text-xs md:text-sm text-zinc-800 leading-relaxed"
+                    >
+                      {s.explanation}
+                    </p>
+                  )}
+
+                  {selected && !isCorrect && (
+                    <div className="border-t border-[#e5dccb] pt-2.5">
+                      <button
+                        type="button"
+                        aria-expanded={isExpOpen}
+                        aria-controls={`reflect-exp-${s.id}`}
+                        onClick={() =>
+                          setOpenExplanationIds(prev => ({
+                            ...prev,
+                            [s.id]: !(prev[s.id] ?? true),
+                          }))
+                        }
+                        className="w-full flex items-start justify-between gap-2 text-left text-xs md:text-sm cursor-pointer py-1 min-h-[36px] hover:opacity-80"
+                      >
+                        <span className="font-bold text-[#8d2e25]">
+                          {`✕ 你的選擇：${selectedOpt?.label ?? ''} ｜ 正確答案：${correctOpt?.label ?? ''}`}
+                        </span>
+                        <span className="text-xs font-bold text-zinc-600 shrink-0 whitespace-nowrap">
+                          {isExpOpen ? '收合 ▴' : '查看解析 ▾'}
+                        </span>
+                      </button>
+                      {isExpOpen && (
+                        <p
+                          id={`reflect-exp-${s.id}`}
+                          className="font-sans pt-1.5 text-xs md:text-sm text-zinc-800 leading-relaxed"
+                        >
+                          {s.explanation}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
-          {/* Completion Feedback Card (Intuition vs Reflection Comparison + Next Island Entry) */}
           {isReflectionCompleted ? (
-            <motion.div
-              initial={{ scale: 0.96, opacity: 0, y: 8 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              transition={{ duration: 0.35 }}
-              className="p-5 md:p-6 bg-emerald-50 border-3 border-emerald-700 rounded shadow-[4px_4px_0_0_#064e3b] space-y-4"
+            <motion.section
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25 }}
+              aria-live="polite"
+              className="p-4 md:p-5 bg-[#fdfbf3] border-2 border-[#8c734b] rounded-xs space-y-3"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-300 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <Award className="text-emerald-800 shrink-0" size={26} />
-                  <div>
-                    <h4 className="font-black text-lg md:text-xl font-serif text-zinc-950">
-                      你的學習前後表現對照
-                    </h4>
-                  </div>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-emerald-700 text-white text-xs font-mono font-bold">
-                  {allCorrect ? '判讀全對 ★' : `判讀答對 ${correctCount}/${judgmentItems.length}`}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-black text-lg md:text-xl font-serif text-zinc-950">
+                  作答結果
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserJudgments({});
+                    setOpenExplanationIds({});
+                    onReflectionDraftChange?.({ answers: {}, checked: false });
+                  }}
+                  className="px-3.5 py-2 border border-[#8c734b] rounded-xs bg-[#f4ebd0] hover:bg-amber-100 font-bold text-sm cursor-pointer shrink-0"
+                >
+                  重新練習這三題
+                </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                <div className="bg-white p-3.5 rounded border border-emerald-300 space-y-1">
-                  <div className="text-xs font-mono font-bold text-zinc-500">STEP 1 ｜ 讀資料前的直覺作答</div>
-                  <div className="text-lg font-black text-zinc-900">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[#d6cbb9] text-sm items-start">
+                <div className="space-y-1">
+                  <div className="text-xs font-bold text-zinc-600">直覺作答</div>
+                  <div className="text-lg font-black text-zinc-950">
                     答對 {intuitionEval.correct} / {intuitionEval.total} 題
                   </div>
                   <div className="text-xs text-zinc-600">
-                    當時把握度：{intuitionAnswers?.confidenceLevel === 3 ? '很有把握 ★★★' : intuitionAnswers?.confidenceLevel === 2 ? '有點把握 ★★☆' : '不太確定 ★☆☆'}
-                    {observation?.selectedImpression && ` ｜ 印象：${elderlyImpressionLabel(observation.selectedImpression) ?? ''}`}
+                    {intuitionAnswers?.confidenceLevel === 3 ? '很有把握 ★★★' : intuitionAnswers?.confidenceLevel === 2 ? '有點把握 ★★☆' : '不太確定 ★☆☆'}
                   </div>
                 </div>
 
-                <div className="bg-white p-3.5 rounded border-2 border-emerald-600 space-y-1">
-                  <div className="text-xs font-mono font-bold text-emerald-800">STEP 4 ｜ 看完新聞與數據後的反思練習</div>
-                  <div className="text-lg font-black text-emerald-900">
+                <div className="space-y-1 sm:border-l sm:border-[#d6cbb9] sm:pl-4">
+                  <div className="text-xs font-bold text-[#2a6f52]">反思判讀</div>
+                  <div className="text-lg font-black text-[#1b4332]">
                     答對 {correctCount} / {judgmentItems.length} 題
-                  </div>
-                  <div className="text-xs text-zinc-700">
-                    {correctCount >= intuitionEval.correct
-                      ? '讀完新聞脈絡與官方統計口徑後，你更能分辨哪些推論有資料支持！'
-                      : '可回頭看看上方題目解析，釐清新聞篇數與統計口徑的界線。'}
                   </div>
                 </div>
               </div>
-            </motion.div>
+            </motion.section>
           ) : null}
 
-          {/* Progressive Disclosure: Deep Research Probing Questions */}
           <details className="bg-white p-4 md:p-5 border-2 border-[#c5b596] rounded">
             <summary className="font-black text-base md:text-lg font-serif text-zinc-950 cursor-pointer select-none flex items-center gap-2">
               <HelpCircle className="text-[#8d2e25] shrink-0" size={20} />
@@ -386,7 +368,6 @@ export function SceneReflection({
             </div>
           )}
 
-          {/* Action Buttons */}
           <div className="pt-4 border-t-2 border-[#8c734b] flex flex-col sm:flex-row items-center justify-between gap-3">
             <button
               type="button"
@@ -398,26 +379,15 @@ export function SceneReflection({
             </button>
 
             <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
-              {isReflectionCompleted && isAllIslandsCompleted && onOpenSummary ? (
+              {isReflectionCompleted && nextIsland && onGoNextIsland && (
                 <button
                   type="button"
-                  onClick={onOpenSummary}
+                  onClick={onGoNextIsland}
                   className="w-full sm:w-auto px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm md:text-base rounded border-2 border-black shadow-[4px_4px_0_0_#000] cursor-pointer flex items-center justify-center gap-1.5 transition-all min-h-[48px]"
                 >
-                  <span>查看全島成果</span>
+                  <span>下一座島：{nextIsland.title}</span>
                   <ArrowRight size={18} />
                 </button>
-              ) : (
-                isReflectionCompleted && nextIsland && onGoNextIsland && (
-                  <button
-                    type="button"
-                    onClick={onGoNextIsland}
-                    className="w-full sm:w-auto px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm md:text-base rounded border-2 border-black shadow-[4px_4px_0_0_#000] cursor-pointer flex items-center justify-center gap-1.5 transition-all min-h-[48px]"
-                  >
-                    <span>下一座島：{nextIsland.title}</span>
-                    <ArrowRight size={18} />
-                  </button>
-                )
               )}
               <button
                 type="button"

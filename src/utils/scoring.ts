@@ -6,18 +6,9 @@ const CASE1_CORRECT: Record<string, string> = {
   q_elderly_share: 'q3_minority',
 };
 
-const CASE2_CORRECT: Record<string, string> = {
-  q_dui_media: 'media_dui_heavy',
-  q_dui_enforcement: 'unlicensed_enforce_more',
-  q_dui_framing: 'framing_diverse',
-};
-
 export function getCaseCorrectAnswers(researchCase: ResearchCase): Record<string, string> {
   if (researchCase.topic?.correctAnswers) {
     return researchCase.topic.correctAnswers;
-  }
-  if (researchCase.id === 'unlicensed_vs_dui') {
-    return CASE2_CORRECT;
   }
   return CASE1_CORRECT;
 }

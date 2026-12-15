@@ -16,10 +16,8 @@ const steps = [
 
 export function HowToPlay({
   hidden = false,
-  inline = false,
 }: {
   hidden?: boolean;
-  inline?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [example, setExample] = useState(0);
@@ -32,7 +30,7 @@ export function HowToPlay({
     <>
       <button
         type="button"
-        className={inline ? 'ctrl-btn help-inline-btn' : 'help-trigger'}
+        className="ctrl-btn help-inline-btn"
         onClick={() => dialog.current?.showModal()}
       >
         <HelpCircle size={16} />

@@ -2,7 +2,6 @@ import { useState, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 import type { IntuitionAnswerRecord } from '../types/game';
 
 gsap.registerPlugin(useGSAP);
@@ -37,6 +36,7 @@ interface TopicData {
 export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Props) {
   const [activeTopicIdx, setActiveTopicIdx] = useState<number>(0);
   const [hoveredSliceIdx, setHoveredSliceIdx] = useState<number | null>(null);
+  const [openTopicDetail, setOpenTopicDetail] = useState<Record<string, boolean>>({});
   const containerRef = useRef<HTMLDivElement>(null);
 
   useGSAP(
@@ -64,7 +64,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
     { scope: containerRef, dependencies: [activeTopicIdx] }
   );
 
-  // 事故筆數與人口取自官方資料；每十萬人數值由本專題計算。
   const topics: TopicData[] = [
     {
       id: 'risk',
@@ -76,7 +75,7 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
       centerBottom: '青年組登記筆數最高',
       officialFactLabel: '18–24 歲青年（每十萬戶籍人口約 4,093 筆）',
       paragraphs: [
-        '本專題用 2025 年警政署 A1/A2 逐案資料及同年年底戶籍人口計算：18–24 歲每十萬人約 4,093 筆，65 歲以上約 1,332 筆，兩組相差約 3.07 倍。比較限於這三個年齡組。',
+        '本專題用 2025 年警政署 A1/A2 逐案資料及同年年底戶籍人口計算：18–24 歲每十萬人約 4,093 筆，65 歲以上約 1,332 筆，兩組相差約 3.07 倍。',
         '本項指標為各年齡層每十萬戶籍人口之第一當事者登記事故筆數，客觀呈現官方登記事故在各年齡人口規模下的相對分佈。'
       ],
       slices: [
@@ -95,7 +94,7 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
       centerBottom: '青壯年佔 67.2%',
       officialFactLabel: '25–64 歲青壯年（258,966 筆，佔三大組 67.2%）',
       paragraphs: [
-        '本專題篩選的警政署 2025 年逐案紀錄中，25–64 歲青壯年第一當事者登記為 258,966 筆，佔三大年齡組總量的 67.2%（近七成）。此筆數不能直接用來判定個人駕駛風險。',
+        '本專題篩選的警政署 2025 年逐案紀錄中，25–64 歲青壯年第一當事者登記為 258,966 筆，佔三大年齡組總量的 67.2%（近七成）。',
         '相對地，高齡組（16.2%）與青年組（16.6%）各僅佔約一成六。客觀數據清楚提醒：當公眾焦點常被高齡暴衝等特殊個案吸引時，在三大年齡組的登記事故中，件數的絕對大宗依然是青壯年用路群體。'
       ],
       slices: [
@@ -127,7 +126,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
 
   const currentTopic = topics[activeTopicIdx];
 
-  // 取得玩家在 Step 1 的直覺回答標籤
   const getPlayerIntuitionLabel = (topicIdx: number): string => {
     if (!intuitionAnswers) return '未作答';
     const qIds = ['q_risk_impression', 'q_majority_impression', 'q_elderly_share'];
@@ -152,7 +150,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
 
   const playerAnswer = getPlayerIntuitionLabel(activeTopicIdx);
 
-  // 判斷玩家在指定維度是否答對
   const checkTopicCorrect = (topicIdx: number): boolean => {
     if (!intuitionAnswers) return false;
     const qIds = ['q_risk_impression', 'q_majority_impression', 'q_elderly_share'];
@@ -171,18 +168,18 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
   };
 
   const isCorrect = checkTopicCorrect(activeTopicIdx);
+  const isDetailOpen = openTopicDetail[currentTopic.id] ?? !isCorrect;
+  const confidenceText =
+    ['', '不太確定', '有點把握', '很有把握'][intuitionAnswers?.confidenceLevel ?? 0] || '未記錄';
 
-  // SVG Donut 幾何常數（擴大 SVG 畫布至 390x280，CX=195 居中，半徑微縮，讓引導線與標籤 100% 容納於 SVG 內絕不外溢）
   const CX = 195;
   const CY = 140;
   const R_OUTER = 86;
   const R_INNER = 52;
 
-  // 計算圓弧路徑 (SVG Path)
   const slicePaths = useMemo(() => {
     const total = currentTopic.slices.reduce((sum, s) => sum + s.percentage, 0);
-    
-    // 以純函數方式計算切片起訖角度
+
     const sliceAngles = currentTopic.slices.reduce<Array<{ startAngle: number; endAngle: number; angleSpan: number }>>((acc, slice) => {
       const prevEnd = acc.length > 0 ? acc[acc.length - 1].endAngle : -Math.PI / 2;
       const angleSpan = (slice.percentage / total) * (Math.PI * 2);
@@ -200,7 +197,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
       const midAngle = (startAngle + endAngle) / 2;
       const isHovered = hoveredSliceIdx === sIdx;
 
-      // 偏移外凸微動態
       const offset = isHovered ? 5 : 0;
       const offsetX = offset * Math.cos(midAngle);
       const offsetY = offset * Math.sin(midAngle);
@@ -225,7 +221,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
         Z
       `;
 
-      // 放射引導標籤線坐標（精準控制拐折長度，保證標籤文字留在畫布內）
       const labelLineStartR = R_OUTER + 3;
       const labelLineElbowR = R_OUTER + 15;
       const lx1 = CX + labelLineStartR * Math.cos(midAngle);
@@ -247,16 +242,17 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
 
   return (
     <div ref={containerRef} className={`bg-[#fcf8e3] border-4 border-[#8c734b] p-6 md:p-8 rounded shadow-[6px_6px_0_0_rgba(0,0,0,0.85)] text-zinc-900 ${className}`}>
-      
-      {/* 頂部維度切換列 */}
+
       <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#8c734b] pb-4 mb-6">
         <div>
           <h3 className="text-xl md:text-2xl font-black font-serif text-zinc-950 mt-1.5">
             官方資料對照：三個角度看同一份統計
           </h3>
+          <p className="text-xs sm:text-sm text-zinc-700 mt-1">
+            第 1 步當時把握度：<strong>{confidenceText}</strong>
+          </p>
         </div>
 
-        {/* 3 個切換標籤 */}
         <div className="flex flex-wrap gap-1.5 bg-zinc-200/80 p-1 rounded-lg border border-zinc-400">
           {topics.map((t, idx) => {
             const isActive = activeTopicIdx === idx;
@@ -294,10 +290,8 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
         </div>
       </div>
 
-      {/* 左右分割版面（完全仿照參考範例圖 2） */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        
-        {/* 左側：比率用長條圖（比率不能加總成整體）；件數占比才用圓環圖 */}
+
         <div className="lg:col-span-5 flex flex-col items-center justify-center">
           <div className="relative w-full max-w-[360px] select-none">
             {currentTopic.id === 'risk' ? (
@@ -329,7 +323,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
               viewBox="0 0 390 280"
               className="w-full h-auto drop-shadow-sm overflow-hidden"
             >
-              {/* 環形漸層背景圈 */}
               <circle
                 cx={CX}
                 cy={CY}
@@ -340,7 +333,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
                 strokeDasharray="3 3"
               />
 
-              {/* 圓環切片 */}
               {slicePaths.map((item, idx) => (
                 <g
                   key={`${currentTopic.id}-slice-${idx}`}
@@ -356,7 +348,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
                     className="hover:brightness-110 transition-all duration-150"
                   />
 
-                  {/* 放射引線 */}
                   <polyline
                     points={`${item.leaderLine.x1},${item.leaderLine.y1} ${item.leaderLine.x2},${item.leaderLine.y2} ${item.leaderLine.x3},${item.leaderLine.y3}`}
                     fill="none"
@@ -365,7 +356,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
                     strokeDasharray="2 2"
                   />
 
-                  {/* 外側標籤文字 */}
                   <text
                     x={item.leaderLine.x3 + (item.isRightSide ? 4 : -4)}
                     y={item.leaderLine.y3 + 4}
@@ -377,7 +367,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
                 </g>
               ))}
 
-              {/* 圓環中心圓形白底 */}
               <circle
                 className="gsap-donut-center shadow-inner"
                 cx={CX}
@@ -388,7 +377,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
                 strokeWidth={2}
               />
 
-              {/* 中心核心文字數據 */}
               <text
                 x={CX}
                 y={CY - 13}
@@ -417,7 +405,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
             )}
           </div>
 
-          {/* 圖例說明 */}
           <div className="flex flex-wrap justify-center gap-3 mt-3 text-xs font-mono">
             {currentTopic.slices.map((s, idx) => (
               <div
@@ -436,7 +423,6 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
           </div>
         </div>
 
-        {/* 右側：精簡故事敘事（Headline + 直覺對照膠囊 + 2段深度精練文字） */}
         <div className="lg:col-span-7 space-y-4">
           <AnimatePresence mode="wait">
             <motion.div
@@ -447,83 +433,70 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
               transition={{ duration: 0.25 }}
               className="space-y-4"
             >
-              {/* 大標題 */}
               <h4 className="text-xl md:text-2xl font-black font-serif text-zinc-950 leading-tight">
                 {currentTopic.headline}
               </h4>
 
-              {/* 直覺 vs 真相對照膠囊列（明確區分答對與答錯色彩與標章） */}
-              <div className="space-y-2 pt-1 pb-1">
-                {/* 答對 / 答錯 狀態指示徽章 */}
-                <div className="flex flex-wrap items-center gap-2">
-                  {isCorrect ? (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-700 text-white text-xs font-black rounded-full shadow-sm">
-                      <CheckCircle2 size={14} className="text-emerald-200" />
-                      <span>✓ 你在第 1 步的選擇與資料一致</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#8d2e25] text-white text-xs font-black rounded-full shadow-sm">
-                      <AlertTriangle size={14} className="text-amber-300" />
-                      <span>✕ 你在第 1 步的選擇與資料不同</span>
-                    </span>
-                  )}
+              <div
+                className={`bg-[#fdfbf3] border border-[#c5b596] border-l-4 ${
+                  isCorrect ? 'border-l-[#2a6f52]' : 'border-l-[#8d2e25]'
+                } p-3.5 rounded-xs space-y-2.5`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                  <span className={`font-black ${isCorrect ? 'text-[#2a6f52]' : 'text-[#8d2e25]'}`}>
+                    {isCorrect ? '✓ 你在第 1 步的選擇與資料一致' : '✕ 你在第 1 步的選擇與資料不同'}
+                  </span>
                   {activeTopicIdx === 0 && (
-                    <span className="text-[11px] font-bold text-amber-900 bg-amber-200/90 px-2 py-0.5 rounded border border-amber-400">
+                    <span className="text-xs font-bold text-zinc-700">
                       本專題計算：每十萬戶籍人口第一當事者登記筆數
                     </span>
                   )}
                 </div>
 
-                {/* 膠囊對比框 */}
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {/* 玩家直覺框：答對為綠色，答錯為紅橘色 */}
-                  <div
-                    className={`px-3 py-1.5 border-2 rounded text-xs flex items-center gap-1.5 shadow-sm transition-colors ${
-                      isCorrect
-                        ? 'bg-emerald-50 border-emerald-600 text-emerald-950'
-                        : 'bg-rose-50 border-rose-400 text-rose-950'
-                    }`}
-                  >
-                    {isCorrect ? (
-                      <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
-                    ) : (
-                      <XCircle size={15} className="text-rose-600 shrink-0" />
-                    )}
-                    <span className={`font-mono font-bold ${isCorrect ? 'text-emerald-800' : 'text-rose-800'}`}>
-                      第 1 步選擇：
-                    </span>
-                    <strong className="font-black text-sm">{playerAnswer}</strong>
-                  </div>
-
-                  {/* 官方真相框 */}
-                  <div
-                    className={`px-3 py-1.5 border-2 rounded text-xs flex items-center gap-1.5 shadow-sm transition-colors ${
-                      isCorrect
-                        ? 'bg-emerald-100/90 border-emerald-600 text-emerald-950'
-                        : 'bg-amber-100 border-[#8c734b] text-[#8d2e25]'
-                    }`}
-                  >
-                    <span className={`font-mono font-bold ${isCorrect ? 'text-emerald-800' : 'text-[#8d2e25]'}`}>
-                      官方統計：
-                    </span>
-                    <strong className={`font-black text-sm ${isCorrect ? 'text-emerald-950' : 'text-[#8d2e25]'}`}>
-                      {currentTopic.officialFactLabel}
+                <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs sm:text-sm border-t border-[#e5dccb] pt-2">
+                  <span>
+                    <span className="text-zinc-600">第 1 步選擇：</span>
+                    <strong className={isCorrect ? 'text-[#1b4332]' : 'text-[#8d2e25]'}>
+                      {playerAnswer}
                     </strong>
-                  </div>
+                  </span>
+                  <span>
+                    <span className="text-zinc-600">官方統計：</span>
+                    <strong className="text-zinc-950">{currentTopic.officialFactLabel}</strong>
+                  </span>
+                </div>
+
+                <div className="border-t border-[#e5dccb] pt-2">
+                  <button
+                    type="button"
+                    aria-expanded={isDetailOpen}
+                    aria-controls={`donut-detail-${currentTopic.id}`}
+                    onClick={() =>
+                      setOpenTopicDetail(prev => ({
+                        ...prev,
+                        [currentTopic.id]: !(prev[currentTopic.id] ?? !isCorrect),
+                      }))
+                    }
+                    className="w-full min-h-[36px] flex items-center justify-between gap-2 text-left text-xs sm:text-sm font-bold text-zinc-800 hover:text-zinc-950 cursor-pointer"
+                  >
+                    <span>統計說明與解析</span>
+                    <span className="text-xs font-bold text-[#8d2e25] shrink-0 whitespace-nowrap">
+                      {isDetailOpen ? '收合 ▴' : '查看解析 ▾'}
+                    </span>
+                  </button>
+
+                  {isDetailOpen && (
+                    <div
+                      id={`donut-detail-${currentTopic.id}`}
+                      className="space-y-2.5 pt-2 text-sm md:text-[15px] text-zinc-800 leading-relaxed font-sans"
+                    >
+                      <p>{currentTopic.paragraphs[0]}</p>
+                      <p>{currentTopic.paragraphs[1]}</p>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* 兩段精練俐落的文字敘事 */}
-              <div className="space-y-3 text-sm md:text-[15px] text-zinc-900 leading-relaxed font-sans font-medium">
-                <p className="bg-white p-4 rounded border border-[#c5b596] shadow-xs">
-                  {currentTopic.paragraphs[0]}
-                </p>
-                <p className="bg-white p-4 rounded border border-[#c5b596] shadow-xs">
-                  {currentTopic.paragraphs[1]}
-                </p>
-              </div>
-
-              {/* 角度切換快速導覽列 */}
               <div className="pt-1 flex items-center justify-between text-xs text-zinc-600">
                 <span>目前檢視：第 {activeTopicIdx + 1} / {topics.length} 個統計角度</span>
                 <button

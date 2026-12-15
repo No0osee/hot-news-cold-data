@@ -10,16 +10,15 @@ interface CatanWorldStageProps {
   timeOfDay: number;
   showLinks: boolean;
   activeGroupFilter: string;
-  searchQuery: string;
   overviewSignal: number;
   replayIntroSignal: number;
   onSelectZone: (zoneId: string) => void;
   onIntroChange?: (playing: boolean) => void;
 }
 
-const R = 1.66; // inner hex terrain radius
-const S = 1.95; // hex grid spacing
-const TOP = 0.38; // hex plateau height
+const R = 1.66;
+const S = 1.95;
+const TOP = 0.38;
 const WATER_Y = -0.32;
 
 const SQRT3 = Math.sqrt(3);
@@ -29,8 +28,8 @@ function cellToWorld(col: number, row: number): [number, number] {
   return [x, z];
 }
 
-const CX = S * SQRT3; // 2 * W = 3.3775 (fixed hex-grid origin aligned with Taiwan base & seams)
-const CZ = S * 3.75; // 7.3125
+const CX = S * SQRT3;
+const CZ = S * 3.75;
 
 export function getZoneWorldPos(cell: [number, number]): [number, number] {
   const [x, z] = cellToWorld(cell[0], cell[1]);
@@ -259,7 +258,6 @@ function createVoxelCabin(
   return g;
 }
 
-// Create a 3D Voxel Victory Flag & Pedestal for Completed Islands
 function createCompletionFlag(groupColorHex: string): {
   group: THREE.Group;
   bannerSegs: THREE.Mesh[];
@@ -267,7 +265,6 @@ function createCompletionFlag(groupColorHex: string): {
 } {
   const group = new THREE.Group();
 
-  // Golden-rimmed pedestal base
   const base1 = new THREE.Mesh(
     new THREE.BoxGeometry(0.18, 0.06, 0.18),
     voxMat(0x8c734b, 0.6, 0.25)
@@ -279,7 +276,6 @@ function createCompletionFlag(groupColorHex: string): {
   );
   base2.position.y = 0.08;
 
-  // Sleek brass flagpole
   const pole = new THREE.Mesh(
     new THREE.BoxGeometry(0.042, 0.94, 0.042),
     voxMat(0xe6c265, 0.3, 0.6)
@@ -287,12 +283,10 @@ function createCompletionFlag(groupColorHex: string): {
   pole.position.y = 0.52;
   pole.castShadow = true;
 
-  // Glowing golden finial orb at the top of the flagpole
   const orbMat = voxMat(0xffe57f, 0.2, 0.2, 0xffb300, 0.95);
   const orb = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.095, 0.095), orbMat);
   orb.position.y = 1.02;
 
-  // 3-segment waving voxel flag banner with gold trim
   const bannerColor = new THREE.Color(groupColorHex).getHex();
   const bannerMat = voxMat(bannerColor, 0.55, 0.1, bannerColor, 0.22);
   const goldTrimMat = voxMat(0xffd54f, 0.3, 0.4, 0xffab00, 0.45);
@@ -320,11 +314,6 @@ function createCompletionFlag(groupColorHex: string): {
   return { group, bannerSegs, orbMat };
 }
 
-// ============================================================================
-// 3D VOXEL RAILWAY TRACK, TRAINS & SKY AIRPLANE BUILDERS
-// ============================================================================
-
-// Build a continuous, non-overlapping 3D ribbon mesh along a CatmullRomCurve3 (prevents Z-fighting on curves)
 function buildCurveStripGeo(
   curve: THREE.CatmullRomCurve3,
   steps: number,
@@ -384,13 +373,9 @@ function buildCurveStripGeo(
   for (let i = 0; i < steps; i++) {
     const c0 = ringPts[i];
     const c1 = ringPts[i + 1];
-    // Top face (+Y)
     pushQuad(c0.tl, c0.tr, c1.tr, c1.tl);
-    // Bottom face (-Y)
     pushQuad(c0.br, c0.bl, c1.bl, c1.br);
-    // Right face (+right)
     pushQuad(c0.tr, c0.br, c1.br, c1.tr);
-    // Left face (-right)
     pushQuad(c0.bl, c0.tl, c1.tl, c1.bl);
   }
 
@@ -407,7 +392,6 @@ function buildCurveStripGeo(
   return geo;
 }
 
-// Build a 3D railway track along a closed CatmullRomCurve3 (continuous bridge deck + sleepers + continuous twin steel rails)
 function buildRailwayTrack(
   curve: THREE.CatmullRomCurve3,
   sleeperCount: number,
@@ -415,14 +399,12 @@ function buildRailwayTrack(
 ): THREE.Group {
   const group = new THREE.Group();
 
-  // Continuous bridge deck (zero overlapping segments on curves!)
   const deckGeo = buildCurveStripGeo(curve, 420, 0.34, 0.036, 0, -0.028, true);
   const deckMat = voxMat(0x6e6459, 0.88);
   const deckMesh = new THREE.Mesh(deckGeo, deckMat);
   deckMesh.receiveShadow = true;
   group.add(deckMesh);
 
-  // Continuous left & right steel rails cleanly elevated above the sleepers
   const railMat = voxMat(0xc4cad0, 0.4, 0.55);
   const railGeoL = buildCurveStripGeo(curve, 420, 0.035, 0.032, 0.095, 0.026, true);
   const railGeoR = buildCurveStripGeo(curve, 420, 0.035, 0.032, -0.095, 0.026, true);
@@ -443,7 +425,6 @@ function buildRailwayTrack(
     dummy.position.copy(pt);
     dummy.lookAt(pt.clone().add(tan));
 
-    // Only place a vertical support pier when strictly outside all hex island bases
     if (i % 4 === 0) {
       let minHexDist = Infinity;
       for (const [cx, cz] of islandCenters) {
@@ -459,7 +440,6 @@ function buildRailwayTrack(
       }
     }
 
-    // Sleeper tie sitting cleanly between deck top (pt.y - 0.01) and rail bottom (pt.y + 0.01)
     const sl = new THREE.Mesh(sleeperGeo, sleeperMat);
     sl.position.set(pt.x, pt.y + 0.002, pt.z);
     sl.rotation.copy(dummy.rotation);
@@ -469,7 +449,6 @@ function buildRailwayTrack(
   return group;
 }
 
-// Create a Voxel Train Car (Locomotive or Passenger Carriage, facing +Z for lookAt)
 function createVoxelTrainCar(
   isLocomotive: boolean,
   mainColor: number,
@@ -478,13 +457,11 @@ function createVoxelTrainCar(
   locoBeamMat: THREE.MeshBasicMaterial
 ): THREE.Group {
   const g = new THREE.Group();
-  // Chassis & wheels
   const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.56), voxMat(0x2b2726));
   chassis.position.y = 0.07;
   g.add(chassis);
 
   if (isLocomotive) {
-    // Locomotive cab + boiler nose + chimney + warm headlamp + night searchlight cone
     const cab = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), voxMat(mainColor));
     cab.position.set(0, 0.22, -0.12);
     cab.castShadow = true;
@@ -501,7 +478,6 @@ function createVoxelTrainCar(
     );
     headlamp.position.set(0, 0.2, 0.3);
 
-    // Forward headlamp volumetric cone for dusk/night
     const beamGeo = new THREE.ConeGeometry(0.32, 1.35, 14, 1, true);
     beamGeo.translate(0, -0.675, 0);
     beamGeo.rotateX(-Math.PI / 2);
@@ -511,7 +487,6 @@ function createVoxelTrainCar(
 
     g.add(cab, cabWin, boiler, chimney, headlamp, beamMesh);
   } else {
-    // Passenger carriage with warm lit window strip & roof
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.22, 0.52), voxMat(mainColor));
     body.position.y = 0.2;
     body.castShadow = true;
@@ -527,7 +502,6 @@ function createVoxelTrainCar(
   return g;
 }
 
-// Create a 3D Voxel Airplane (facing +Z for lookAt, with spinning propeller, nav strobes & landing beam)
 function createVoxelAirplane(landingBeamMat: THREE.MeshBasicMaterial): {
   plane: THREE.Group;
   propeller: THREE.Mesh;
@@ -535,7 +509,6 @@ function createVoxelAirplane(landingBeamMat: THREE.MeshBasicMaterial): {
 } {
   const plane = new THREE.Group();
 
-  // Fuselage (cream & terracotta-red livery)
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.96), voxMat(0xf7f2e8));
   body.castShadow = true;
   const nose = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.2, 0.22), voxMat(0xc43c29));
@@ -546,14 +519,12 @@ function createVoxelAirplane(landingBeamMat: THREE.MeshBasicMaterial): {
   );
   cockpit.position.set(0, 0.15, 0.08);
 
-  // Main Wings (Biplane / High-wing voxel style)
   const wingMain = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.05, 0.34), voxMat(0xc43c29));
   wingMain.position.set(0, 0.08, 0.12);
   wingMain.castShadow = true;
   const wingTips = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.03, 0.16), voxMat(0xf7f2e8));
   wingTips.position.set(0, 0.09, 0.12);
 
-  // Wingtip Navigation Lights (Port Red & Starboard Green) + Tail White Strobe
   const navRed = new THREE.Mesh(
     new THREE.BoxGeometry(0.06, 0.06, 0.06),
     voxMat(0xff5252, 0.2, 0.1, 0xff1744, 1.4)
@@ -569,7 +540,6 @@ function createVoxelAirplane(landingBeamMat: THREE.MeshBasicMaterial): {
   const tailStrobe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), strobeMat);
   tailStrobe.position.set(0, 0.36, -0.36);
 
-  // Nose Landing Light Cone for Dusk/Night Takeoff & Approach
   const landConeGeo = new THREE.ConeGeometry(0.36, 1.5, 12, 1, true);
   landConeGeo.translate(0, -0.75, 0);
   landConeGeo.rotateX(-Math.PI / 2);
@@ -577,13 +547,11 @@ function createVoxelAirplane(landingBeamMat: THREE.MeshBasicMaterial): {
   landBeam.position.set(0, -0.04, 0.66);
   landBeam.rotation.x = 0.12;
 
-  // Tail Fin & Horizontal Stabilizer
   const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.24), voxMat(0xc43c29));
   tailFin.position.set(0, 0.2, -0.36);
   const tailStab = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.04, 0.2), voxMat(0xf7f2e8));
   tailStab.position.set(0, 0.06, -0.36);
 
-  // Front Spinning Propeller
   const propeller = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.03), voxMat(0x3b3532));
   propeller.position.set(0, 0, 0.69);
 
@@ -604,7 +572,6 @@ function createVoxelAirplane(landingBeamMat: THREE.MeshBasicMaterial): {
   return { plane, propeller, strobeMat };
 }
 
-// Create an animated 3D Voxel Citizen (with articulated legs & arms for walking)
 function createVoxelCitizen(
   shirtColor: number,
   pantsColor: number,
@@ -691,7 +658,6 @@ function buildIslandMiniature(
       roadVS.position.set(0, 0.022, 0.5275);
       g.add(roadH, roadVN, roadVS);
 
-      // White intersection stop lines
       const stopLineMat = voxMat(0xf5f0e8);
       const slW = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.42), stopLineMat);
       slW.position.set(-0.28, 0.042, 0);
@@ -717,7 +683,6 @@ function buildIslandMiniature(
       signalGreen.position.set(-0.02, 0.76, -0.28);
       g.add(post, arm, lightBox, signalDot, signalGreen);
 
-      // Yellow diamond traffic warning sign on the opposite corner
       const warnPole = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.04), voxMat(0x9e9589));
       warnPole.position.set(-0.36, 0.21, -0.34);
       const warnBoard = new THREE.Mesh(
@@ -771,7 +736,6 @@ function buildIslandMiniature(
       stack2.castShadow = true;
       g.add(stack1, band1, stack2);
 
-      // AQI Air Quality Monitoring Totem Sign in the foreground
       const aqiBase = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.44, 0.12), voxMat(0x3a4754));
       aqiBase.position.set(0.36, 0.22, 0.28);
       aqiBase.castShadow = true;
@@ -810,7 +774,6 @@ function buildIslandMiniature(
       m3.position.set(-0.16, 0.63, -0.18);
       g.add(m1, m2, m3);
 
-      // Scenic red arch gate / viewing pagoda beside the mountain
       const gateL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.06), voxMat(0xb83728));
       gateL.position.set(0.32, 0.17, -0.22);
       const gateR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.06), voxMat(0xb83728));
@@ -858,7 +821,6 @@ function buildIslandMiniature(
         g.add(w2);
       }
 
-      // Rooftop glowing clock / briefcase billboard on tower1
       const clockFace = new THREE.Mesh(
         new THREE.BoxGeometry(0.22, 0.22, 0.08),
         voxMat(0xfff3d1, 0.25, 0.1, 0xffca28, 0.75)
@@ -876,7 +838,6 @@ function buildIslandMiniature(
       hR.scale.setScalar(0.8);
       hR.position.set(0.34, 0, 0);
 
-      // Split heart / parted stone path between the two houses
       const pathL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.16), voxMat(0xc7b8a1));
       pathL.position.set(-0.16, 0.015, 0.34);
       const pathR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.16), voxMat(0xc7b8a1));
@@ -906,7 +867,6 @@ function buildIslandMiniature(
       const roof = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.07, 0.5), voxMat(0x7a4234));
       roof.position.set(-0.16, 0.74, -0.06);
 
-      // Animated voxel flame & electrical spark box on the rooftop / side
       const flameOuter = new THREE.Mesh(
         new THREE.BoxGeometry(0.18, 0.22, 0.18),
         voxMat(0xff5722, 0.2, 0.1, 0xff3d00, 1.1)
@@ -952,7 +912,6 @@ function buildIslandMiniature(
       );
       badge.position.set(-0.06, 0.34, 0.17);
 
-      // Parked black-and-white police cruiser with flashing red/blue lightbar
       const cruiser = new THREE.Group();
       const cBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.2), voxMat(0x1f242d));
       cBody.position.y = 0.06;
@@ -996,7 +955,6 @@ function buildIslandMiniature(
       const panR = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.32), voxMat(0xb8892d));
       panR.position.set(0.42, -0.18, 0);
 
-      // Gold coin stack on left pan (Average pulled up by high earners) vs right pan (Median)
       const coinMat = voxMat(0xffd54f, 0.25, 0.55, 0xffab00, 0.35);
       const coinStackL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.16), coinMat);
       coinStackL.position.set(-0.42, -0.03, 0);
@@ -1009,39 +967,6 @@ function buildIslandMiniature(
       animCallbacks.push(t => {
         beamGroup.rotation.z = 0.06 + Math.sin(t * 1.4) * 0.09;
       });
-      break;
-    }
-
-    case 'dark_houses': {
-      const positions: Array<[number, number, number]> = [
-        [-0.3, 0.28, -0.14],
-        [0.24, 0.4, -0.1],
-        [0.04, 0.22, 0.26],
-      ];
-      positions.forEach(([x, h, z], idx) => {
-        const b = new THREE.Mesh(
-          new THREE.BoxGeometry(0.36, h * 2, 0.36),
-          voxMat(idx === 1 ? 0x43505e : 0x586675)
-        );
-        b.position.set(x, h, z);
-        b.castShadow = true;
-        g.add(b);
-      });
-      const singleGlow = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.1, 0.39),
-        voxMat(0xf5cf76, 0.2, 0.1, 0xe8b343, 0.85)
-      );
-      singleGlow.position.set(0.24, 0.5, -0.1);
-
-      // Electric utility meter box in front to represent 60-kWh low-electricity threshold
-      const meterBox = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.12), voxMat(0xd4cfc7));
-      meterBox.position.set(-0.34, 0.12, 0.28);
-      const meterDial = new THREE.Mesh(
-        new THREE.BoxGeometry(0.1, 0.08, 0.14),
-        voxMat(0x69f0ae, 0.2, 0.1, 0x00e676, 0.9)
-      );
-      meterDial.position.set(-0.34, 0.16, 0.28);
-      g.add(singleGlow, meterBox, meterDial);
       break;
     }
 
@@ -1075,7 +1000,6 @@ function buildIslandMiniature(
       panel2.position.set(0.24, 0.15, -0.18);
       panel2.rotation.x = 0.36;
 
-      // Green energy battery storage cabinet beside the turbine
       const essBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.18), voxMat(0xe8efe8));
       essBox.position.set(-0.22, 0.11, 0.24);
       const essStripe = new THREE.Mesh(
@@ -1111,7 +1035,6 @@ function buildIslandMiniature(
       );
       sign.position.set(0, 0.78, 0.08);
 
-      // Day-trip tour bus parked in front of the hotel
       const bus = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.18), voxMat(0x2c6db5));
       bus.position.set(0.12, 0.09, 0.32);
       const busWin = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.19), buildingWinMat);
@@ -1132,7 +1055,6 @@ function buildIslandMiniature(
         g.add(stripe);
       }
 
-      // Pedestrian crossing light post with glowing green walk signal
       const pedPole = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.05), voxMat(0xc7bfb3));
       pedPole.position.set(0.32, 0.25, -0.38);
       const pedLight = new THREE.Mesh(
@@ -1142,7 +1064,6 @@ function buildIslandMiniature(
       pedLight.position.set(0.32, 0.48, -0.38);
       g.add(pedPole, pedLight);
 
-      // Yielding car politely stopped before the crosswalk
       const yieldCar = new THREE.Group();
       const ycBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.2), voxMat(0xe09f2d));
       ycBody.position.y = 0.075;
@@ -1153,7 +1074,6 @@ function buildIslandMiniature(
       yieldCar.position.set(-0.48, 0.02, 0.12);
       g.add(yieldCar);
 
-      // One animated citizen walking back & forth across the zebra crossing
       const crossCitizen1 = createVoxelCitizen(0x2e855a, 0x2b3648, 0x3b281e);
       g.add(crossCitizen1.group);
 
@@ -1190,7 +1110,6 @@ function buildIslandMiniature(
       fastCar.add(fcBody, fcCab);
       fastCar.position.set(-0.18, 0.03, 0);
 
-      // Distracted smartphone billboard icon on the opposite side of the road
       const phoneSign = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.3, 0.05), voxMat(0x262b33));
       phoneSign.position.set(-0.32, 0.22, -0.34);
       const phoneScreen = new THREE.Mesh(
@@ -1220,7 +1139,6 @@ function buildIslandMiniature(
       const field = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.06, 0.36), voxMat(0x614731));
       field.position.set(0.04, 0.03, 0.24);
 
-      // Cute voxel piglet on the organic farm + green recycling bin
       const pig = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.11), voxMat(0xf4a7b9));
       pig.position.set(0.22, 0.12, 0.24);
       const bin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.14), voxMat(0x2e855a));
@@ -1231,7 +1149,6 @@ function buildIslandMiniature(
     }
   }
 
-  // Add a strolling voxel citizen only on a few selected islands with open front lawns (no roads at z = -0.58)
   if (zone.number === 4 || zone.number === 6 || zone.number === 11) {
     const shirtPalette = [0xc43c29, 0x2c6db5, 0x2e855a, 0xd9822b, 0x7b52ab, 0xd9534f];
     const seed = zone.number;
@@ -1243,7 +1160,6 @@ function buildIslandMiniature(
     g.add(citizen.group);
 
     animCallbacks.push(t => {
-      // Walk back and forth along a clean straight promenade at z = -0.58, x = -0.26 .. +0.26
       const phase = t * 1.35 + seed * 0.9;
       const s = Math.sin(phase);
       const dir = Math.cos(phase) >= 0 ? 1 : -1;
@@ -1273,7 +1189,6 @@ export function CatanWorldStage({
   timeOfDay,
   showLinks,
   activeGroupFilter,
-  searchQuery,
   overviewSignal,
   replayIntroSignal,
   onSelectZone,
@@ -1301,9 +1216,6 @@ export function CatanWorldStage({
 
   const activeFilterRef = useRef<string>(activeGroupFilter);
   activeFilterRef.current = activeGroupFilter;
-
-  const searchQueryRef = useRef<string>(searchQuery);
-  searchQueryRef.current = searchQuery;
 
   const onSelectRef = useRef(onSelectZone);
   onSelectRef.current = onSelectZone;
@@ -1412,7 +1324,6 @@ export function CatanWorldStage({
     if (!objs) return;
     const { camera, controls, zoneAnchors, introBoat, tileGroups, dioramaGroups } = objs;
 
-    // GSAP 3D Tactile Hex Tile Elevation & Diorama Bounce
     islandZones.forEach(z => {
       const tg = tileGroups[z.id];
       const dg = dioramaGroups[z.id];
@@ -1601,7 +1512,6 @@ export function CatanWorldStage({
     };
     controls.addEventListener('start', onControlStart);
 
-    // Sky Dome
     const skyUniforms = {
       uTop: { value: new THREE.Color(0x7eaac4) },
       uHorizon: { value: new THREE.Color(0xf2ece1) },
@@ -1650,7 +1560,6 @@ export function CatanWorldStage({
     sunLight.shadow.bias = -0.0005;
     scene.add(sunLight);
 
-    // Calm Sea Plane
     const waterGeo = new THREE.PlaneGeometry(200, 200);
     waterGeo.rotateX(-Math.PI / 2);
     const waterMat = new THREE.MeshStandardMaterial({
@@ -1663,28 +1572,25 @@ export function CatanWorldStage({
     water.receiveShadow = true;
     scene.add(water);
 
-    // =========================================================================
-    // 3D EXTRUDED TAIWAN ISLAND BASE (台灣本島造型底盤)
-    // =========================================================================
     const TAIWAN_CONTOUR: Array<[number, number]> = [
-      [1.8, -13.6], // Fugui Cape / Keelung North Tip (富貴角・基隆)
-      [5.8, -12.4], // Bitou Cape (鼻頭角)
-      [9.2, -9.8], // Sandiaojiao North-East Cape (三貂角)
-      [9.8, -5.8], // Yilan Su'ao Bay (宜蘭蘇澳)
-      [9.5, -1.8], // Hualien East Harbor Coast (花蓮港)
-      [8.4, 2.4], // Taitung Coast (台東海岸)
-      [6.6, 6.4], // Dawu South-East Coast (大武)
-      [4.4, 10.6], // Jialeshui / Hengchun East (佳樂水)
-      [2.8, 13.6], // Eluanbi South-East Cape (鵝鑾鼻)
-      [-0.6, 14.3], // Hengchun South Bay (墾丁南灣)
-      [-4.0, 13.4], // Maobitou South-West Cape (貓鼻頭)
-      [-5.4, 10.2], // Pingtung Fangliao (屏東枋寮)
-      [-7.2, 6.6], // Kaohsiung / Tainan Coast (高屏台南海岸)
-      [-9.5, 2.8], // Chiayi / Yunlin West Bulge (嘉南平原外傘頂洲)
-      [-8.8, -1.4], // Changhua / Taichung Coast (彰中海岸)
-      [-7.0, -5.2], // Miaoli / Hsinchu Coast (竹苗海岸)
-      [-4.8, -9.2], // Taoyuan / Bali Coast (桃竹海岸)
-      [-1.8, -12.4], // Tamsui North-West Coast (淡水河口)
+      [1.8, -13.6],
+      [5.8, -12.4],
+      [9.2, -9.8],
+      [9.8, -5.8],
+      [9.5, -1.8],
+      [8.4, 2.4],
+      [6.6, 6.4],
+      [4.4, 10.6],
+      [2.8, 13.6],
+      [-0.6, 14.3],
+      [-4.0, 13.4],
+      [-5.4, 10.2],
+      [-7.2, 6.6],
+      [-9.5, 2.8],
+      [-8.8, -1.4],
+      [-7.0, -5.2],
+      [-4.8, -9.2],
+      [-1.8, -12.4],
     ];
 
     const buildTaiwanExtrude = (
@@ -1714,7 +1620,6 @@ export function CatanWorldStage({
       buildTaiwanExtrude(1.09, 1.07, 0.24, 0.35),
       voxMat(0xd6c4a5, 0.88)
     );
-    // ExtrudeGeometry depth=0.24 + bevelThickness=0.08 -> local top is +0.32; y=-0.39 puts top at Y=-0.07
     outerSand.position.set(0, -0.39, 0);
     outerSand.receiveShadow = true;
     scene.add(outerSand);
@@ -1723,55 +1628,38 @@ export function CatanWorldStage({
       buildTaiwanExtrude(1.0, 1.0, 0.28, 0.22),
       voxMat(0xc4b193, 0.88)
     );
-    // ExtrudeGeometry depth=0.28 + bevelThickness=0.08 -> local top is +0.36; y=-0.365 puts top at Y=-0.005 (flush below Y=0)
     innerBoard.position.set(0, -0.365, 0);
     innerBoard.receiveShadow = true;
     scene.add(innerBoard);
 
     const animCallbacks: Array<(t: number) => void> = [];
 
-    // =========================================================================
-    // TAIWAN INTER-ISLAND RAILWAY + MOVING TRAIN + SKY AIRPLANE!
-    // =========================================================================
-
-    // Single Inter-Island Railway weaving smoothly along Voronoi hex seams with tangent circular fillets
     const RY = TOP + 0.02;
-    const W = (S * SQRT3) / 2; // 1.68875 exact seam half-width
+    const W = (S * SQRT3) / 2;
     const voronoiRailVertices: Array<[number, number]> = [
-      // 1. North seam (#0 | #1) heading South along x = W
       [W, -7.3125 - 0.5 * S],
       [W, -7.3125 + 0.5 * S],
-      // 2. Row 1 West seam (#2 | #3) along x = 0
       [0, -4.3875 - 0.5 * S],
       [0, -4.3875 + 0.5 * S],
-      // 3. Row 2 West seam (#5 | #7) along x = -W
       [-W, -1.4625 - 0.5 * S],
       [-W, -1.4625 + 0.5 * S],
-      // 4. Row 3 West rim of #8 along x = -2W
       [-2 * W, 1.4625 - 0.5 * S],
       [-2 * W, 1.4625 + 0.5 * S],
-      // 5. Row 4 seam (#10 | #11) along x = -W
       [-W, 4.3875 - 0.5 * S],
       [-W, 4.3875 + 0.5 * S],
-      // 6. Loop around South Peninsula Island #12 (-W, 7.3125)
       [-2 * W, 7.3125 - 0.5 * S],
       [-2 * W, 7.3125 + 0.5 * S],
       [-W, 7.3125 + 1.0 * S],
       [0, 7.3125 + 0.5 * S],
       [0, 7.3125 - 0.5 * S],
-      // 7. Row 4 East rim of #11 heading North along x = W
       [W, 4.3875 + 0.5 * S],
       [W, 4.3875 - 0.5 * S],
-      // 8. Row 3 seam (#8 | #9) along x = 0
       [0, 1.4625 + 0.5 * S],
       [0, 1.4625 - 0.5 * S],
-      // 9. Row 2 East seam (#7 | #6) along x = W
       [W, -1.4625 + 0.5 * S],
       [W, -1.4625 - 0.5 * S],
-      // 10. Row 1 East seam (#3 | #4) along x = 2W
       [2 * W, -4.3875 + 0.5 * S],
       [2 * W, -4.3875 - 0.5 * S],
-      // 11. Loop around North-East Island #1 (2W, -7.3125) back to start
       [3 * W, -7.3125 + 0.5 * S],
       [3 * W, -7.3125 - 0.5 * S],
       [2 * W, -7.3125 - 1.0 * S],
@@ -1826,9 +1714,6 @@ export function CatanWorldStage({
     const railCurve1 = new THREE.CatmullRomCurve3(smoothRailPoints, true, 'centripetal', 0.25);
     scene.add(buildRailwayTrack(railCurve1, 240, islandCenters));
 
-    // =========================================================================
-    // NIGHT / DUSK DYNAMIC LIGHTING MATERIALS
-    // =========================================================================
     const buildingWinMat = voxMat(0xffdb8a, 0.28, 0.1, 0xffa726, 0.35);
     const trainWinMat = voxMat(0xffe082, 0.25, 0.1, 0xffb300, 0.65);
     const locoBeamMat = new THREE.MeshBasicMaterial({
@@ -1858,7 +1743,6 @@ export function CatanWorldStage({
     const carHeadlightMat = voxMat(0xfff59d, 0.2, 0.1, 0xffca28, 0.4);
     const carTaillightMat = voxMat(0xff5252, 0.2, 0.1, 0xd50000, 0.4);
 
-    // 4-Car Retro Red & Cream Sightseeing Train weaving between the islands
     const train1Cars: THREE.Group[] = [];
     for (let c = 0; c < 4; c++) {
       const car = createVoxelTrainCar(
@@ -1872,7 +1756,6 @@ export function CatanWorldStage({
       train1Cars.push(car);
     }
 
-    // SKY AIRPLANE: 3D Voxel Airplane taking off & landing at the Southern Hengchun Airport!
     const {
       plane: skyPlane,
       propeller: planeProp,
@@ -1882,20 +1765,20 @@ export function CatanWorldStage({
 
     const flightCurve = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(-9.6, 2.4, 9.2), // West-Southwest approach over Taiwan Strait
-        new THREE.Vector3(-6.2, 0.78, 11.75), // Final approach glide slope
-        new THREE.Vector3(-3.8, 0.19, 11.95), // Over West runway threshold
-        new THREE.Vector3(-2.6, 0.09, 11.95), // Touchdown on Southern Runway!
-        new THREE.Vector3(-1.2, 0.09, 11.95), // Ground roll past Terminal
-        new THREE.Vector3(0.2, 0.09, 11.95), // Ground roll past Control Tower
-        new THREE.Vector3(1.5, 0.1, 11.95), // Takeoff acceleration roll
-        new THREE.Vector3(3.1, 0.26, 11.95), // Rotation & Liftoff over Eluanbi!
-        new THREE.Vector3(6.8, 1.45, 11.2), // Initial climb-out over Pacific Ocean
-        new THREE.Vector3(10.8, 3.6, 3.2), // Cruising north along East Coast
-        new THREE.Vector3(10.6, 5.0, -5.8), // Banking past East Harbor & Lighthouse
-        new THREE.Vector3(2.2, 5.6, -11.5), // High cruise over North Tip of Taiwan
-        new THREE.Vector3(-6.4, 5.1, -7.8), // Cruising over North-West Coast
-        new THREE.Vector3(-10.8, 3.9, 1.0), // Downwind leg along West Coast
+        new THREE.Vector3(-9.6, 2.4, 9.2),
+        new THREE.Vector3(-6.2, 0.78, 11.75),
+        new THREE.Vector3(-3.8, 0.19, 11.95),
+        new THREE.Vector3(-2.6, 0.09, 11.95),
+        new THREE.Vector3(-1.2, 0.09, 11.95),
+        new THREE.Vector3(0.2, 0.09, 11.95),
+        new THREE.Vector3(1.5, 0.1, 11.95),
+        new THREE.Vector3(3.1, 0.26, 11.95),
+        new THREE.Vector3(6.8, 1.45, 11.2),
+        new THREE.Vector3(10.8, 3.6, 3.2),
+        new THREE.Vector3(10.6, 5.0, -5.8),
+        new THREE.Vector3(2.2, 5.6, -11.5),
+        new THREE.Vector3(-6.4, 5.1, -7.8),
+        new THREE.Vector3(-10.8, 3.9, 1.0),
       ],
       true,
       'centripetal',
@@ -1911,14 +1794,10 @@ export function CatanWorldStage({
       contrailPuffs.push(puff);
     }
 
-    // =========================================================================
-    // SOUTHERN TAIWAN AIRPORT (恆春半島機場: RUNWAY, TERMINAL, CONTROL TOWER)
-    // =========================================================================
     const airportGroup = new THREE.Group();
     const AP_X = -0.6;
     const AP_Z = 11.95;
 
-    // 1. Airport Runway (East-West along z = 11.42 .. 12.48, top surface at Y = +0.065)
     const runwayDeck = new THREE.Mesh(
       new THREE.BoxGeometry(6.8, 0.065, 1.06),
       voxMat(0x2d2f33, 0.88)
@@ -1927,7 +1806,6 @@ export function CatanWorldStage({
     runwayDeck.receiveShadow = true;
     airportGroup.add(runwayDeck);
 
-    // Runway centerline dashes & threshold piano keys (sitting flush on top of runwayDeck at Y = 0.065..0.079)
     const markMat = voxMat(0xf5f2eb, 0.8);
     for (let i = -5; i <= 5; i++) {
       const dash = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.014, 0.055), markMat);
@@ -1942,7 +1820,6 @@ export function CatanWorldStage({
       }
     });
 
-    // Runway edge lights + Green threshold lights
     const rwyLightMat = voxMat(0xffe082, 0.2, 0.1, 0xffb300, 0.65);
     for (let i = -6; i <= 6; i++) {
       [-0.5, 0.5].forEach(dz => {
@@ -1960,7 +1837,6 @@ export function CatanWorldStage({
       }
     });
 
-    // 2. Two Taxiways (z = 11.24 .. 11.42) & Terminal Apron (z = 10.94 .. 11.24) — butt-jointed with zero XZ overlap!
     const taxiLightMat = voxMat(0x82b1ff, 0.2, 0.1, 0x2979ff, 0.7);
     [-1.65, 0.15].forEach(tx => {
       const taxi = new THREE.Mesh(
@@ -1982,7 +1858,6 @@ export function CatanWorldStage({
     apron.receiveShadow = true;
     airportGroup.add(apron);
 
-    // 3. Airport Terminal Building (at x = -1.35, z = 10.68, z range = 10.42 .. 10.94)
     const termBase = new THREE.Mesh(
       new THREE.BoxGeometry(1.6, 0.4, 0.52),
       voxMat(0xf0e9dc, 0.82)
@@ -2006,7 +1881,6 @@ export function CatanWorldStage({
     termUpper.position.set(-1.35, 0.57, 10.68);
     airportGroup.add(termBase, termGlass, termRoof, termUpper);
 
-    // 4. Air Traffic Control Tower with Spinning Radar & Night Beacon (at x = 0.25, z = 10.72)
     const towerShaft = new THREE.Mesh(
       new THREE.BoxGeometry(0.32, 1.14, 0.32),
       voxMat(0xf5f0e6, 0.82)
@@ -2044,7 +1918,6 @@ export function CatanWorldStage({
       radarGroup.rotation.y = t * 2.8;
     });
 
-    // 5. Windsock at (1.15, 0, 10.82)
     const wsPole = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 0.05), voxMat(0xd6d1c7));
     wsPole.position.set(1.15, 0.26, 10.82);
     const wsCone = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.09), voxMat(0xe05a2b));
@@ -2053,20 +1926,19 @@ export function CatanWorldStage({
 
     scene.add(airportGroup);
 
-    // 6. Taiwan Coastal & Airport Highway (濱海與機場高速公路 — 100% inside Taiwan & clear of all hexes)
     const baseHighwayCurve = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(-7.8, 0.03, 0.2), // West Coast Changhua/Yunlin plain
-        new THREE.Vector3(-8.0, 0.03, 3.2), // Chiayi-Tainan coastal plain
-        new THREE.Vector3(-6.2, 0.03, 6.4), // Kaohsiung coastal highway
-        new THREE.Vector3(-4.4, 0.03, 9.4), // Pingtung Fangliao curve
-        new THREE.Vector3(-1.4, 0.03, 10.12), // In front of Airport Terminal drop-off
-        new THREE.Vector3(1.5, 0.03, 10.0), // Passing Airport Control Tower
-        new THREE.Vector3(3.6, 0.03, 8.2), // South-East Hengchun curve
-        new THREE.Vector3(5.4, 0.03, 5.2), // Taitung South-East highway
-        new THREE.Vector3(7.0, 0.03, 1.8), // Hualien-Taitung coastal highway
-        new THREE.Vector3(8.0, 0.03, -1.6), // Approaching Hualien East Harbor
-        new THREE.Vector3(8.7, 0.03, -3.5), // East Harbor Pier terminal
+        new THREE.Vector3(-7.8, 0.03, 0.2),
+        new THREE.Vector3(-8.0, 0.03, 3.2),
+        new THREE.Vector3(-6.2, 0.03, 6.4),
+        new THREE.Vector3(-4.4, 0.03, 9.4),
+        new THREE.Vector3(-1.4, 0.03, 10.12),
+        new THREE.Vector3(1.5, 0.03, 10.0),
+        new THREE.Vector3(3.6, 0.03, 8.2),
+        new THREE.Vector3(5.4, 0.03, 5.2),
+        new THREE.Vector3(7.0, 0.03, 1.8),
+        new THREE.Vector3(8.0, 0.03, -1.6),
+        new THREE.Vector3(8.7, 0.03, -3.5),
       ],
       false,
       'centripetal',
@@ -2096,7 +1968,6 @@ export function CatanWorldStage({
     const hwyDashGeo = new THREE.BoxGeometry(0.035, 0.012, 0.11);
     const hwyDashMat = voxMat(0xf5c842, 0.8);
 
-    // Continuous highway asphalt & guardrails (zero overlapping box faces on curves!)
     const hwyDeckMesh = new THREE.Mesh(
       buildCurveStripGeo(highwayCurve, 140, 0.54, 0.05, 0, 0.0, false),
       hwyAsphaltMat
@@ -2125,7 +1996,6 @@ export function CatanWorldStage({
       hwyGroup.add(dash);
     }
 
-    // Taiwan-style Green Overhead Freeway Gantry Sign aligned perpendicular to the highway curve
     const uGantry = 0.36;
     const gPt = highwayCurve.getPointAt(uGantry);
     const gTan = highwayCurve.getTangentAt(uGantry);
@@ -2157,13 +2027,12 @@ export function CatanWorldStage({
 
     scene.add(hwyGroup);
 
-    // 4 Animated Voxel Highway Vehicles (Taxi, Blue Sedan, White SUV, Orange Airport Bus)
     const hwyCars: Array<{ mesh: THREE.Group; dir: 1 | -1; speed: number; offset: number }> = [];
     const carSpecs: Array<[number, number, 1 | -1, number, number]> = [
-      [0xf2b705, 0.32, 1, 0.058, 0.0], // Yellow Airport Taxi
-      [0x2c6db5, 0.34, -1, 0.05, 0.35], // Blue Sedan
-      [0xe05a2b, 0.46, 1, 0.044, 0.55], // Orange Airport Shuttle Bus
-      [0xf5efe6, 0.34, -1, 0.055, 0.8], // White SUV
+      [0xf2b705, 0.32, 1, 0.058, 0.0],
+      [0x2c6db5, 0.34, -1, 0.05, 0.35],
+      [0xe05a2b, 0.46, 1, 0.044, 0.55],
+      [0xf5efe6, 0.34, -1, 0.055, 0.8],
     ];
     carSpecs.forEach(([col, len, dir, spd, off]) => {
       const cg = new THREE.Group();
@@ -2175,7 +2044,6 @@ export function CatanWorldStage({
         voxMat(0xf7f4ed)
       );
       top.position.y = 0.14;
-      // Front headlights (+Z) & rear taillights (-Z)
       const headL = new THREE.Mesh(
         new THREE.BoxGeometry(0.14, 0.035, 0.025),
         carHeadlightMat
@@ -2191,11 +2059,6 @@ export function CatanWorldStage({
       hwyCars.push({ mesh: cg, dir, speed: spd, offset: off });
     });
 
-    // =========================================================================
-    // SURROUNDING 3D VOXEL PROPS + HUALIEN / SU'AO EAST HARBOR ENTRANCE
-    // =========================================================================
-
-    // 1. North-East Cape Voxel Lighthouse Islet (三貂角・基隆嶼燈塔) + Rotating Night Light Beam
     const lhGroup = new THREE.Group();
     const lhRock1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 2.2), voxMat(0x7d776f));
     lhRock1.position.y = -0.1;
@@ -2222,7 +2085,6 @@ export function CatanWorldStage({
     const lhRoof = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.46), voxMat(0x9e2a22));
     lhRoof.position.set(0, 2.46, 0);
 
-    // Dual Rotating Volumetric Searchlight Beams on the Lighthouse
     const lhBeamGroup = new THREE.Group();
     lhBeamGroup.position.set(0, 2.26, 0);
     const lhConeGeo = new THREE.ConeGeometry(0.95, 5.4, 16, 1, true);
@@ -2239,7 +2101,6 @@ export function CatanWorldStage({
     lhGroup.position.set(11.6, 0, -11.2);
     scene.add(lhGroup);
 
-    // 2. East Harbor Pier (花蓮・蘇澳港碼頭 at z = -3.6, top surface at Y = +0.06, cleanly above innerBoard Y = -0.005)
     const pier = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.26, 1.35), voxMat(0x8c765c));
     pier.position.set(10.8, -0.07, -3.6);
     pier.receiveShadow = true;
@@ -2323,7 +2184,6 @@ export function CatanWorldStage({
     cargoShip.position.set(14.8, WATER_Y + 0.04, 0.2);
     scene.add(cargoShip);
 
-    // 3. West Coast Windmill (苗栗/彰化風車) & Coastal Village Cabins inside Taiwan
     const wmGroup = new THREE.Group();
     const wmBody = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.95, 0.66), voxMat(0xf2e9dc));
     wmBody.position.y = 0.47;
@@ -2346,15 +2206,14 @@ export function CatanWorldStage({
     });
 
     const placedProps: Array<[number, number, number]> = [
-      [-7.2, -2.0, 0.85], // West Windmill
-      [8.4, -4.6, 0.95], // Harbor Crane
+      [-7.2, -2.0, 0.85],
+      [8.4, -4.6, 0.95],
     ];
 
     const pushClearOfAll = (x: number, z: number, radius: number): [number, number] => {
       let px = x;
       let pz = z;
       for (let pass = 0; pass < 6; pass++) {
-        // 1. Keep strictly outside all 14 hex island bases (roadHex radius = 1.989)
         for (const [cx, cz] of islandCenters) {
           const dx = px - cx;
           const dz = pz - cz;
@@ -2365,7 +2224,6 @@ export function CatanWorldStage({
             pz = cz + (dz / d) * minHexDist;
           }
         }
-        // 2. Keep clear of Airport Highway
         for (let s = 0; s <= 80; s++) {
           const hp = highwayCurve.getPointAt(s / 80);
           const dx = px - hp.x;
@@ -2377,7 +2235,6 @@ export function CatanWorldStage({
             pz = hp.z + (dz / d) * minHwyDist;
           }
         }
-        // 3. Keep clear of Railway
         for (let s = 0; s <= 100; s++) {
           const rp = railCurve1.getPointAt(s / 100);
           const dx = px - rp.x;
@@ -2389,11 +2246,9 @@ export function CatanWorldStage({
             pz = rp.z + (dz / d) * minRailDist;
           }
         }
-        // 4. Keep clear of Southern Airport zone (z > 9.5)
         if (pz > 9.5 && Math.abs(px + 0.6) < 4.5) {
           pz = 9.4;
         }
-        // 5. Keep clear of all previously placed cabins, trees, windmill & crane
         for (const [ox, oz, orad] of placedProps) {
           const dx = px - ox;
           const dz = pz - oz;
@@ -2410,11 +2265,11 @@ export function CatanWorldStage({
     };
 
     const cabinSpots: Array<[number, number, number, number, number]> = [
-      [-5.6, -4.6, 0.3, 0xf2e9dc, 0xb84635], // Hsinchu/Miaoli plain
-      [-3.6, -8.2, 0.4, 0xeae0d0, 0x3b6e8c], // Taoyuan/Tamsui plain
-      [1.2, -10.8, -0.1, 0xf2e9dc, 0x9e5a34], // Keelung North plain
-      [6.8, -8.6, -0.5, 0xeae0d0, 0xb84635], // Yilan Lanyang plain
-      [7.8, -6.2, -0.8, 0xf2e9dc, 0x4c785c], // Su'ao coast
+      [-5.6, -4.6, 0.3, 0xf2e9dc, 0xb84635],
+      [-3.6, -8.2, 0.4, 0xeae0d0, 0x3b6e8c],
+      [1.2, -10.8, -0.1, 0xf2e9dc, 0x9e5a34],
+      [6.8, -8.6, -0.5, 0xeae0d0, 0xb84635],
+      [7.8, -6.2, -0.8, 0xf2e9dc, 0x4c785c],
     ];
     cabinSpots.forEach(([cx, cz, rot, wCol, rCol]) => {
       const [px, pz] = pushClearOfAll(cx, cz, 0.52);
@@ -2424,7 +2279,6 @@ export function CatanWorldStage({
       scene.add(cab);
     });
 
-    // 4. Taiwan Coastal & Mountain Forest (strictly inside Taiwan contour & clear of all structures!)
     const perimeterTrees: Array<[number, number, number, number]> = [
       [-1.2, -10.5, 0x4e7a49, 1.0],
       [4.2, -10.8, 0x628a56, 0.95],
@@ -2446,7 +2300,6 @@ export function CatanWorldStage({
       scene.add(tr);
     });
 
-    // 5. Voxel Sailboats & Voxel Whale (in the surrounding Taiwan Strait & Pacific Ocean)
     const sailboats: Array<{ mesh: THREE.Group; baseZ: number; phase: number }> = [];
     const boatConfigs: Array<[number, number, number, number, number]> = [
       [-14.5, -5.2, 0.4, 0xf7f2e8, 0x8c422b],
@@ -2472,11 +2325,10 @@ export function CatanWorldStage({
     const spout2 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.26), voxMat(0xe8f4f8));
     spout2.position.set(0.32, 0.6, 0);
     whale.add(wBody, wTail, spout1, spout2);
-    whale.position.set(11.5, WATER_Y, 6.5); // East Coast Hualien-Taitung Whale Watching!
+    whale.position.set(11.5, WATER_Y, 6.5);
     whale.rotation.y = -0.4;
     scene.add(whale);
 
-    // 6. Floating Voxel Clouds
     const clouds: Array<{ mesh: THREE.Group; baseX: number; speed: number }> = [];
     const cloudSpots: Array<[number, number, number, number]> = [
       [-11.5, 4.8, -8.5, 0.95],
@@ -2492,14 +2344,10 @@ export function CatanWorldStage({
       clouds.push({ mesh: cl, baseX: cx, speed: 0.25 + (idx % 3) * 0.1 });
     });
 
-    // =========================================================================
-    // 14 CATAN HEX ISLAND PLATEAUS
-    // =========================================================================
     const roadMat = voxMat(0x4a423b, 0.9);
     const lampPostMat = voxMat(0x4b4442, 0.6, 0.4);
     const lampBulbMat = voxMat(0xffe4a0, 0.2, 0.1, 0xffb347, 0.2);
 
-    // Pointy-top hexagons (default CylinderGeometry orientation matches odd-r cellToWorld honeycomb!)
     const roadHexGeo = new THREE.CylinderGeometry(S * 0.98, S * 0.99, 0.1, 6, 1);
     const rimHexGeo = new THREE.CylinderGeometry(R * 1.03, R * 1.06, TOP, 6, 1);
     const innerHexGeo = new THREE.CylinderGeometry(R * 0.95, R * 0.95, 0.04, 6, 1);
@@ -2530,7 +2378,6 @@ export function CatanWorldStage({
       const [wx, wz] = getZoneWorldPos(zone.cell);
       zoneAnchors[zone.id] = new THREE.Vector3(wx, TOP + 0.9, wz);
 
-      // Invisible full-column hit volume for reliable raycast selection (kept stationary in scene)
       const hitMesh = new THREE.Mesh(hitHexGeo, hitHexMat);
       hitMesh.position.set(wx, TOP + 0.55, wz);
       scene.add(hitMesh);
@@ -2541,7 +2388,6 @@ export function CatanWorldStage({
       roadHex.receiveShadow = true;
       scene.add(roadHex);
 
-      // Interactive 3D Hex Tile Group for GSAP Elevation & Wave Assembly
       const tileGroup = new THREE.Group();
       tileGroup.position.set(wx, 0, wz);
       scene.add(tileGroup);
@@ -2585,7 +2431,6 @@ export function CatanWorldStage({
       tileGroup.add(innerHex);
       pickables.push({ mesh: innerHex, zoneId: zone.id });
 
-      // Golden hexagonal beacon border & 3D victory flag for completed islands
       const ringMat = voxMat(0xffd54f, 0.25, 0.4, 0xffab00, 0.9);
       const ringGroup = new THREE.Group();
       ringGroup.position.set(0, TOP + 0.036, 0);
@@ -2624,7 +2469,6 @@ export function CatanWorldStage({
       pickables.push({ mesh: diorama, zoneId: zone.id });
     });
 
-    // 3D Curved Link Arcs
     const linkMeshes: Array<{ id: string; from: string; to: string; mesh: THREE.Mesh }> = [];
     ISLAND_LINKS.forEach(link => {
       const a = zoneAnchors[link.from];
@@ -2667,7 +2511,6 @@ export function CatanWorldStage({
       introBoat,
     };
 
-    // Trigger GSAP Staggered Hex Wave Assembly on initial load
     triggerBoardWaveIntro(tileGroups, dioramaGroups, 0.45);
 
     introStateRef.current = {
@@ -2677,7 +2520,6 @@ export function CatanWorldStage({
       pullbackMs: 2400,
     };
 
-    // Raycaster
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let downX = 0;
@@ -2865,7 +2707,6 @@ export function CatanWorldStage({
           controls.target.lerpVectors(tween.startTarget, tween.endTarget, ease);
           if (u >= 1) tween.active = false;
         } else {
-          // Clamp OrbitControls target so panning never drifts into awkward off-map angles
           controls.target.x = THREE.MathUtils.clamp(controls.target.x, -13.5, 11.5);
           controls.target.y = THREE.MathUtils.clamp(controls.target.y, -0.3, 2.2);
           controls.target.z = THREE.MathUtils.clamp(controls.target.z, -11.5, 11.5);
@@ -2874,9 +2715,6 @@ export function CatanWorldStage({
 
       controls.update();
 
-      // =====================================================================
-      // ANIMATE INTER-ISLAND TRAIN & SKY AIRPLANE!
-      // =====================================================================
       const speed1 = 0.028;
       const carSpacing1 = 0.0115;
       train1Cars.forEach((car, idx) => {
@@ -2887,7 +2725,6 @@ export function CatanWorldStage({
         car.lookAt(pt.x + tan.x, pt.y + 0.04, pt.z + tan.z);
       });
 
-      // Sky Airplane (Takeoff & Landing on the Southern Airport Runway + Archipelago Flight!)
       const planeU = (t * 0.052) % 1;
       const planePt = flightCurve.getPointAt(planeU);
       const planeTan = flightCurve.getTangentAt(planeU);
@@ -2906,7 +2743,6 @@ export function CatanWorldStage({
         puff.rotation.y = t + idx;
       });
 
-      // Highway Cars cruising along the Airport Expressway (two-way traffic)
       hwyCars.forEach(hc => {
         const rawU = (t * hc.speed + hc.offset) % 1;
         const u = hc.dir === 1 ? rawU : 1 - rawU;
@@ -2923,7 +2759,6 @@ export function CatanWorldStage({
         );
       });
 
-      // Atmosphere & Water & Island Miniatures
       const env = sampleTimeStop(timeRef.current);
       skyUniforms.uTop.value.lerp(env.top, 0.08);
       skyUniforms.uHorizon.value.lerp(env.horizon, 0.08);
@@ -2952,7 +2787,6 @@ export function CatanWorldStage({
         0.08
       );
 
-      // Night & Dusk Ambient Lighting Upgrade (Lighthouse Beam, Airport Runway, Train Headlamp & Building Windows)
       const nightFactor = lampBulbMat.emissiveIntensity / 1.5;
       buildingWinMat.emissiveIntensity = 0.22 + nightFactor * 1.35;
       trainWinMat.emissiveIntensity = 0.45 + nightFactor * 1.15;
@@ -2965,16 +2799,13 @@ export function CatanWorldStage({
       carTaillightMat.emissiveIntensity = 0.25 + nightFactor * 1.35;
       lhLanternMat.emissiveIntensity = 0.65 + nightFactor * 1.35;
 
-      // Rotating Lighthouse Volumetric Light Cone
       lhBeamGroup.rotation.y = t * 0.85;
       lhBeamGroup.visible = nightFactor > 0.04;
       lhBeamMat.opacity = nightFactor * 0.28;
 
-      // Locomotive Forward Headlamp Cone & Airplane Landing Light Cone
       locoBeamMat.opacity = nightFactor * 0.34;
       planeLandingBeamMat.opacity = nightFactor * 0.3;
 
-      // Pulsing Aviation Beacons on Control Tower & Sky Airplane
       const strobePulse = Math.sin(t * 7.5) > 0.25 ? 1.8 : 0.25;
       planeStrobeMat.emissiveIntensity = strobePulse * (0.4 + nightFactor * 0.9);
       towerBeaconMat.emissiveIntensity =
@@ -3014,13 +2845,11 @@ export function CatanWorldStage({
           ? colDone
           : colDefault;
         topRimMat.color.lerp(targetCol, 0.18);
-        // Enhance hex plateau contour visibility at night while preserving warm/cool contrast
         topRimMat.emissive.setHex(
           isSel ? 0xc43c29 : isHov ? 0xd97254 : isDone ? 0x2e855a : 0x9c8b70
         );
         topRimMat.emissiveIntensity = isSel || isHov ? 0.36 : 0.04 + nightFactor * 0.24;
 
-        // Animate 3D Completion Flag & Golden Hexagonal Beacon Ring
         const fx = completionFX[z.id];
         if (fx) {
           if (isDone) {
@@ -3030,7 +2859,6 @@ export function CatanWorldStage({
             const nextScale = THREE.MathUtils.lerp(curScale, 1.0, 0.12);
             fx.flagGroup.scale.setScalar(nextScale);
 
-            // Gentle breeze wave on the 3 flag banner segments
             fx.bannerSegs.forEach((seg, idx) => {
               seg.position.z = Math.sin(t * 4.5 - idx * 0.95 + z.number) * (0.018 * (idx + 1));
             });
@@ -3063,10 +2891,7 @@ export function CatanWorldStage({
       const cw = container.clientWidth;
       const ch = container.clientHeight;
       const curGroupFilter = activeFilterRef.current;
-      const curSearch = searchQueryRef.current.trim().toLowerCase();
 
-      // Project all 14 island labels & apply 2D screen-space collision avoidance
-      // Prioritize: 1) selectedZoneId, 2) hoveredZoneId, 3) active filter match, 4) closer to camera (smaller ndcZ)
       const projectedChips: Array<{
         id: string;
         chipEl: HTMLButtonElement;
@@ -3094,11 +2919,7 @@ export function CatanWorldStage({
         const isSel = activeId === z.id;
         const isHov = hoveredZoneId === z.id;
         const matchesGroup = curGroupFilter === 'ALL' || z.group === curGroupFilter;
-        const matchesQuery =
-          !curSearch ||
-          z.islandName.toLowerCase().includes(curSearch) ||
-          z.researchCase.title.toLowerCase().includes(curSearch);
-        const isMatched = matchesGroup && matchesQuery;
+        const isMatched = matchesGroup;
 
         const priority =
           (isSel ? 1000 : 0) +
@@ -3120,7 +2941,6 @@ export function CatanWorldStage({
       projectedChips.sort((a, b) => b.priority - a.priority);
 
       const placedBoxes: Array<{ l: number; r: number; t: number; b: number }> = [];
-      // Reserve screen-space rectangles of active HUD controls so 3D island labels never peek behind UI buttons or cards
       const hudSelectors = [
         '.atlas-header',
         '.game-card.open',
@@ -3170,7 +2990,6 @@ export function CatanWorldStage({
         let bBox = drawY;
 
         if (!item.alwaysVisible && overlapsAny(l, r, tBox, bBox)) {
-          // Try a subtle vertical nudge (-14px or +14px) before hiding
           const nudges = [-14, 14];
           let resolved = false;
           for (const dy of nudges) {
@@ -3217,8 +3036,6 @@ export function CatanWorldStage({
     };
   }, []);
 
-  const normQuery = searchQuery.trim().toLowerCase();
-
   return (
     <div id="stage" ref={containerRef} aria-label="數據群島 3D 互動盤面">
       {introPlaying && (
@@ -3255,11 +3072,7 @@ export function CatanWorldStage({
           const isCompleted = completedCaseIds.includes(zone.id);
           const matchesGroup =
             activeGroupFilter === 'ALL' || zone.group === activeGroupFilter;
-          const matchesQuery =
-            !normQuery ||
-            zone.islandName.toLowerCase().includes(normQuery) ||
-            zone.researchCase.title.toLowerCase().includes(normQuery);
-          const isDimmed = !matchesGroup || !matchesQuery;
+          const isDimmed = !matchesGroup;
 
           return (
             <button

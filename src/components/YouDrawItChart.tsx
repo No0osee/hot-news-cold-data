@@ -1,14 +1,11 @@
 import { useState, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { RotateCcw, CheckCircle2, TrendingUp, AlertTriangle, Sparkles } from 'lucide-react';
-import type { NewsObservation } from '../types/game';
-import { elderlyImpressionLabel } from '../data/impressions';
 
 interface Props {
   onComplete?: (drawnValues: { youth: number; adult: number; elderly: number }) => void;
   onReveal?: () => void;
   onReset?: () => void;
-  observation?: NewsObservation;
   initialRevealed?: boolean;
   initialValues?: [number, number, number];
   initialTouched?: number[];
@@ -16,14 +13,12 @@ interface Props {
   className?: string;
 }
 
-// 真實官方數據（114 年警政署 A1+A2 統計：每十萬人口傷亡事故筆數）
 const REAL_DATA = {
-  youth: 4092.6,   // 18-24 歲；2025 年第一當事者筆數／同年年底戶籍人口 × 100,000
-  adult: 1873.9,   // 25-64 歲
-  elderly: 1331.5  // 65 歲以上
+  youth: 4092.6,
+  adult: 1873.9,
+  elderly: 1331.5
 };
 
-// 繪圖座標常數
 const WIDTH = 600;
 const HEIGHT = 360;
 const PADDING = { top: 45, right: 50, bottom: 65, left: 75 };
@@ -34,11 +29,10 @@ const Y_MAX = 10000;
 const DEFAULT_CHART_MAX = 6000;
 const Y_MIN = 0;
 
-// X 軸三個節點的 X 座標
 const X_POINTS = [
-  PADDING.left + PLOT_WIDTH * 0.16, // 18-24 歲 (青年)
-  PADDING.left + PLOT_WIDTH * 0.50, // 25-64 歲 (青壯年)
-  PADDING.left + PLOT_WIDTH * 0.84  // 65 歲以上 (高齡)
+  PADDING.left + PLOT_WIDTH * 0.16,
+  PADDING.left + PLOT_WIDTH * 0.50,
+  PADDING.left + PLOT_WIDTH * 0.84
 ];
 
 const CATEGORIES = [
@@ -51,16 +45,12 @@ export function YouDrawItChart({
   onComplete,
   onReveal,
   onReset,
-  observation,
   initialRevealed = false,
   initialValues,
   initialTouched,
   onDraftChange,
   className = '',
 }: Props) {
-  const userImpressionLabel = elderlyImpressionLabel(observation?.selectedImpression);
-
-  // 玩家繪製的數值：預設從平緩的 1800 開始，給玩家起始參考
   const [userValues, setUserValues] = useState<[number, number, number]>(
     initialValues ?? [1800, 1800, 1800]
   );
@@ -72,6 +62,7 @@ export function YouDrawItChart({
   );
   const [warningNotice, setWarningNotice] = useState<string | null>(null);
   const [isRevealed, setIsRevealed] = useState(initialRevealed);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [activeDraggingIdx, setActiveDraggingIdx] = useState<number | null>(null);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -96,7 +87,6 @@ export function YouDrawItChart({
     return Math.round(clampedRatio * chartMax);
   }, [chartMax]);
 
-  // 計算特定觸控／滑鼠位置對應的 X 節點與 Y 數值
   const updatePointFromPointer = useCallback((clientX: number, clientY: number, forceIdx?: number) => {
     if (!svgRef.current) return;
     const rect = svgRef.current.getBoundingClientRect();
@@ -120,17 +110,15 @@ export function YouDrawItChart({
       });
     }
 
-    setUserValues(prev => {
-      const next: [number, number, number] = [...prev];
-      next[targetIdx] = val;
-      const nextTouched = [...new Set([...touched, targetIdx])];
-      onDraftChange?.({ values: next, touched: nextTouched, revealed: isRevealed });
-      return next;
-    });
+    const next: [number, number, number] = [...userValues];
+    next[targetIdx] = val;
+    const nextTouched = [...new Set([...touched, targetIdx])];
+    setUserValues(next);
     setHasInteracted(true);
-    setTouched(previous => [...new Set([...previous, targetIdx])]);
+    setTouched(nextTouched);
     setWarningNotice(null);
-  }, [yToValue, touched, isRevealed, onDraftChange]);
+    onDraftChange?.({ values: next, touched: nextTouched, revealed: isRevealed });
+  }, [yToValue, userValues, touched, isRevealed, onDraftChange]);
 
   const handlePointerDown = (e: React.PointerEvent<SVGElement>, forceIdx?: number) => {
     if (isRevealed) return;
@@ -153,14 +141,13 @@ export function YouDrawItChart({
     try {
       (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
     } catch {
-      // Ignore pointer capture release error if already released
     }
     setActiveDraggingIdx(null);
   };
 
   const handleComplete = () => {
     if (!hasInteracted && touched.length === 0) {
-      setWarningNotice('請先在圖表上拖動圓點（或在下方欄位調整數字），畫出你的直覺預測；若認為三組都接近 1,800 筆，可點下方「直接以目前數字揭曉」。');
+      setWarningNotice('請先拖動圓點或輸入數字；若維持 1,800 筆，可點下方直接揭曉。');
       return;
     }
     setTouched([0, 1, 2]);
@@ -196,6 +183,7 @@ export function YouDrawItChart({
   const handleReset = () => {
     onReset?.();
     setIsRevealed(false);
+    setDetailOpen(false);
     setUserValues([1800, 1800, 1800]);
     setHasInteracted(false);
     setTouched([]);
@@ -251,8 +239,7 @@ export function YouDrawItChart({
 
   return (
     <div className={`bg-white border-4 border-[#8c734b] p-4 md:p-7 rounded shadow-[6px_6px_0_0_rgba(0,0,0,0.85)] text-zinc-900 ${className}`}>
-      
-      {/* 標題與說明 */}
+
       <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#8c734b] pb-3 mb-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -278,13 +265,10 @@ export function YouDrawItChart({
       </div>
 
       <p className="text-xs md:text-sm text-zinc-600 mb-4 leading-relaxed">
-        先把各組的駕駛紀錄筆數除以同年齡戶籍人口，再換算成每十萬人有幾筆。
-        <strong>請用滑鼠或手指在圖表上拖曳三個圓點</strong>，或在下方輸入你猜的數字，再點擊「猜好了，看數據」。
+        以同年齡戶籍人口換算每十萬人筆數。<strong>拖動圓點或輸入數字</strong>，再點「猜好了，看數據」。
       </p>
 
-      {/* 互動圖表容器 */}
       <div className="relative border-2 border-zinc-800 rounded bg-[#fdfbf7] p-2 select-none">
-        {/* SVG 圖表 */}
         <svg
           ref={svgRef}
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -367,7 +351,6 @@ export function YouDrawItChart({
             </g>
           ))}
 
-          {/* 1. 玩家繪製的折線 */}
           <path
             d={getUserPath()}
             fill="none"
@@ -379,7 +362,6 @@ export function YouDrawItChart({
             className="transition-colors duration-300"
           />
 
-          {/* 玩家折線的錨點 */}
           {X_POINTS.map((px, i) => {
             const py = valueToY(userValues[i]);
             const realVal = CATEGORIES[i].real;
@@ -440,7 +422,6 @@ export function YouDrawItChart({
             );
           })}
 
-          {/* 2. 官方真實數據折線（按下揭曉後顯示） */}
           {isRevealed && (
             <motion.g
               initial={{ opacity: 0 }}
@@ -511,7 +492,6 @@ export function YouDrawItChart({
           )}
         </svg>
 
-        {/* 圖例說明 */}
         <div className="flex flex-wrap items-center justify-center gap-4 pt-3 pb-1 text-xs font-mono font-bold border-t border-zinc-200">
           <div className="flex items-center gap-1.5">
             <span className={`w-3.5 h-1 inline-block bg-amber-600${isRevealed ? ' border-b border-dashed' : ''}`} />
@@ -537,10 +517,9 @@ export function YouDrawItChart({
       </div>
 
       <p className="mt-2 text-xs text-zinc-600">
-        三個年齡組不是時間順序；連線只用來比較三組預測。輸入範圍為 0–10,000 筆。
+        三組非時間順序，連線僅供比較（範圍 0–10,000 筆）。
       </p>
 
-      {/* 窄版單欄、寬版三欄預測輸入卡，防止年齡標籤直排或輸入框溢出 */}
       {!isRevealed && (
         <div className="mt-3 grid grid-cols-1 lg:grid-cols-3 gap-3">
           {CATEGORIES.map((category, i) => (
@@ -564,15 +543,13 @@ export function YouDrawItChart({
                   onChange={e => {
                     const value = Number(e.target.value);
                     const nextTouched = [...new Set([...touched, i])];
-                    setUserValues(previous => {
-                      const next: [number, number, number] = [...previous];
-                      next[i] = value;
-                      onDraftChange?.({ values: next, touched: nextTouched, revealed: isRevealed });
-                      return next;
-                    });
+                    const next: [number, number, number] = [...userValues];
+                    next[i] = value;
+                    setUserValues(next);
                     setHasInteracted(true);
                     setTouched(nextTouched);
                     setWarningNotice(null);
+                    onDraftChange?.({ values: next, touched: nextTouched, revealed: isRevealed });
                   }}
                   className="w-24 max-w-full border border-zinc-500 px-2 py-1 bg-white rounded font-mono font-bold text-right"
                 />
@@ -583,7 +560,6 @@ export function YouDrawItChart({
         </div>
       )}
 
-      {/* 按鈕與操作列 */}
       <div className="mt-5 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="text-xs text-zinc-600 font-sans">
           {!isRevealed ? (
@@ -592,15 +568,15 @@ export function YouDrawItChart({
               <span>
                 {hasInteracted
                   ? pending.length > 0
-                    ? `已調整 ${3 - pending.length} 組（其餘維持預設 1,800 筆），可直接看數據或繼續調整。`
-                    : '三組都調整好了，可以按右方按鈕看數據！'
-                  : '請拖動上方圓點或修改數字，再按「猜好了，看數據」。'}
+                    ? `已調 ${3 - pending.length} 組（其餘預設 1,800），可直接揭曉。`
+                    : '三組完成，可揭曉數據！'
+                  : '拖動圓點或輸入數字後揭曉。'}
               </span>
             </span>
           ) : (
             <span className="text-sky-800 font-bold flex items-center gap-1.5">
               <CheckCircle2 size={16} />
-              <span>已顯示官方統計，請對照下方分析</span>
+              <span>已顯示官方統計</span>
             </span>
           )}
         </div>
@@ -642,7 +618,6 @@ export function YouDrawItChart({
         </div>
       </div>
 
-      {/* 揭曉後的認知翻轉反思卡 */}
       <AnimatePresence>
         {isRevealed && (
           <motion.div
@@ -690,27 +665,33 @@ export function YouDrawItChart({
               </div>
             </div>
 
-            <div className="text-xs md:text-sm text-zinc-800 leading-relaxed pt-1 space-y-2.5">
-              <div className="p-3.5 bg-zinc-50 border border-zinc-300 rounded space-y-2">
-                <div className="font-bold text-zinc-900 text-sm flex items-center gap-1.5">
-                  <TrendingUp size={16} className="text-blue-800" />
+            <div className="border-t border-[#c5b596] pt-2">
+              <button
+                type="button"
+                aria-expanded={detailOpen}
+                onClick={() => setDetailOpen(v => !v)}
+                className="w-full min-h-[36px] flex items-center justify-between gap-2 text-left text-xs md:text-sm font-bold text-zinc-900 hover:opacity-80 cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5">
+                  <TrendingUp size={15} className="text-blue-800 shrink-0" />
                   <span>你猜的數字，和資料差多少？</span>
+                </span>
+                <span className="text-xs font-bold text-[#8d2e25] shrink-0 whitespace-nowrap">
+                  {detailOpen ? '收合 ▴' : '查看完整說明 ▾'}
+                </span>
+              </button>
+
+              {detailOpen && (
+                <div className="pt-2 space-y-2 text-xs md:text-sm text-zinc-800 leading-relaxed">
+                  <p>
+                    你預測青年為 <strong>{userYouth}</strong> 筆、青壯年 <strong>{userAdult}</strong> 筆、高齡 <strong>{userElderly}</strong> 筆
+                    {guessedElderlyHighest ? '（高齡預測最高）' : guessedYouthHighest ? '（青年預測最高）' : ''}。
+                  </p>
+                  <p className="text-zinc-700">
+                    本專題以警政署 114 年 A1/A2 逐案資料及同年年底戶籍人口自行計算：<strong>青年每十萬人約 4,093 筆、青壯年 1,874 筆、高齡 1,332 筆</strong>，青年組約為高齡組的 3.07 倍。
+                  </p>
                 </div>
-
-                <p>
-                  你預測青年為 <strong>{userYouth}</strong> 筆、青壯年 <strong>{userAdult}</strong> 筆、高齡 <strong>{userElderly}</strong> 筆
-                  {guessedElderlyHighest ? '（高齡預測最高）' : guessedYouthHighest ? '（青年預測最高）' : ''}。
-                  {userImpressionLabel && (
-                    <span className="block mt-1 text-zinc-700 bg-amber-50 p-2 rounded border border-amber-200">
-                      你在前一步的新聞閱讀中，記錄印象最深的議題為<strong>「{userImpressionLabel}」</strong>。
-                    </span>
-                  )}
-                </p>
-
-                <p className="text-zinc-700">
-                  本專題以警政署 114 年 A1/A2 逐案資料及同年年底戶籍人口自行計算：<strong>青年每十萬人約 4,093 筆、青壯年 1,874 筆、高齡 1,332 筆</strong>，青年組約為高齡組的 3.07 倍。
-                </p>
-              </div>
+              )}
             </div>
           </motion.div>
         )}

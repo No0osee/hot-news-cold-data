@@ -22,7 +22,6 @@ export interface IslandZone {
     | 'fire_house'
     | 'police_siren'
     | 'salary_scale'
-    | 'dark_houses'
     | 'wind_solar'
     | 'hotel_inn'
     | 'zebra_crossing'
@@ -32,13 +31,6 @@ export interface IslandZone {
   researchCase: ResearchCase;
 }
 
-// Taiwan Silhouette 2 - 3 - 3 - 3 - 2 - 1 pointy-top hex layout (14 islands total)
-// Row 0 (North Tip):     [1,0], [2,0]
-// Row 1 (North-Central): [0,1], [1,1], [2,1]
-// Row 2 (Central):       [0,2], [1,2], [2,2]
-// Row 3 (South-Central): [-1,3], [0,3], [1,3]
-// Row 4 (South):         [0,4], [1,4]
-// Row 5 (South Tip):     [0,5]
 const ISLAND_CONFIGS: Array<{
   caseId: string;
   islandName: string;
@@ -218,8 +210,6 @@ export const islandZones: IslandZone[] = casesData.map((researchCase, index) => 
     researchCase,
   };
 });
-
-export const WILD_CELLS: Array<{ cell: [number, number] }> = [];
 
 export interface IslandLink {
   id: string;

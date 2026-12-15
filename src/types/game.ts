@@ -6,7 +6,6 @@ export interface NewsArticle {
   summary: string;
   url: string;
   categoryId?: string;
-  contextNote?: string;
 }
 
 export interface AccidentCategory {
@@ -16,10 +15,10 @@ export interface AccidentCategory {
   color: string;
   borderClass: string;
   badgeClass: string;
-  newsCount: number; // 篇
-  officialCount: number; // 件
-  population?: number; // 同年年底戶籍人口數（分母）
-  ratePer100k?: number; // 本專題計算：每10萬戶籍人口第一當事者登記筆數
+  newsCount: number;
+  officialCount: number;
+  population?: number;
+  ratePer100k?: number;
   description: string;
 }
 
@@ -33,7 +32,6 @@ export interface IntuitionOption {
   id: string;
   label: string;
   desc?: string;
-  biasTag?: string;
 }
 
 export interface IntuitionQuestion {
@@ -41,28 +39,17 @@ export interface IntuitionQuestion {
   tag: string;
   prompt: string;
   plainNote?: string;
-  termDetail?: string;
   options: IntuitionOption[];
   realityFact: string;
 }
 
 export interface IntuitionAnswerRecord {
-  answers: Record<string, string>; // questionId -> optionId
-  confidenceLevel: 1 | 2 | 3; // 1: 憑感覺猜測, 2: 普通有印象, 3: 非常有把握
+  answers: Record<string, string>;
+  confidenceLevel: 1 | 2 | 3;
 }
 
 export interface NewsObservation {
   readArticleIds: string[];
-  selectedImpression?: string; // Step 2 impression anchor: elderly_runaway | youth_bike | daily_collision
-  quizAnswer?: string; // Step 2 reading observation question answer
-  expandedAll?: boolean;
-}
-
-export interface ReflectionScoreRecord {
-  correct: number;
-  total: number;
-  answers?: Record<string, string>;
-  checkedIds?: string[];
 }
 
 export interface ResearchCase {
@@ -71,26 +58,14 @@ export interface ResearchCase {
   id: string;
   title: string;
   subtitle: string;
-  status: 'active' | 'coming_soon';
-  verificationStatus: 'sample_simulation' | 'verified';
-  simulationBadgeText: string;
   period: string;
   region: string;
-  description: string[];
   categories: AccidentCategory[];
   newsSampleMeta: {
-    totalArticles: number;
-    sampleUnit: '篇' | '則' | string;
     source: string;
-    searchKeywords: string[];
-    notes: string;
   };
   officialDataMeta: {
-    totalAccidents: number;
-    officialUnit: '件' | string;
     source: string;
-    definition: string;
-    notes: string;
   };
   articles: NewsArticle[];
   reflectionPrompts: ReflectionPrompt[];
@@ -108,9 +83,6 @@ export interface TopicSeries {
 }
 
 export interface TopicData {
-  file: string;
-  sha256: string;
-  workbookUrl: string;
   sources: { title: string; url: string }[];
   series: TopicSeries[];
   supportingSeries?: TopicSeries[];

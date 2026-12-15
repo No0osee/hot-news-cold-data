@@ -8,7 +8,6 @@ import { casesData } from './data/cases';
 gsap.registerPlugin(useGSAP);
 import { islandZones, type IslandZone } from './data/islandZones';
 import type { IntuitionAnswerRecord, NewsObservation } from './types/game';
-import { evaluateIntuitionRecord } from './utils/scoring';
 
 import { CatanWorldStage } from './components/CatanWorldStage';
 import { SceneIntuitionDuel } from './scenes/SceneIntuitionDuel';
@@ -18,10 +17,6 @@ import { SceneReflection } from './scenes/SceneReflection';
 import { TopicReading, TopicTruth, TopicReflection } from './scenes/TopicScenes';
 import { ReadingNavigation } from './components/ReadingNavigation';
 import { HowToPlay } from './components/HowToPlay';
-import {
-  LiteracySummaryModal,
-  type CaseCalibrationStat,
-} from './components/LiteracySummaryModal';
 
 type StepType = 'menu' | 'intuition' | 'news_reading' | 'truth_reveal' | 'reflection';
 type ActiveStepType = Exclude<StepType, 'menu'>;
@@ -43,6 +38,127 @@ interface CaseProgressState {
 }
 
 const STORAGE_KEY = 'catan_news_framing_progress_v2';
+const MAX_STORAGE_BYTES = 262144;
+const MAX_KEY_LEN = 120;
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const VALID_ACTIVE_STEPS = new Set<ActiveStepType>([
+  'intuition',
+  'news_reading',
+  'truth_reveal',
+  'reflection',
+]);
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isSafeKey(key: string): boolean {
+  return key.length > 0 && key.length <= MAX_KEY_LEN && !FORBIDDEN_KEYS.has(key);
+}
+
+function isValidConfidence(value: unknown): value is 1 | 2 | 3 {
+  return value === 1 || value === 2 || value === 3;
+}
+
+function sanitizeStringRecord(value: unknown): Record<string, string> {
+  if (!isPlainObject(value)) return {};
+  const result: Record<string, string> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (isSafeKey(k) && typeof v === 'string' && v.length <= 200) {
+      result[k] = v;
+    }
+  }
+  return result;
+}
+
+function sanitizeCaseProgressEntry(raw: unknown): CaseProgressState | null {
+  if (!isPlainObject(raw)) return null;
+
+  const currentStep: ActiveStepType =
+    typeof raw.currentStep === 'string' && VALID_ACTIVE_STEPS.has(raw.currentStep as ActiveStepType)
+      ? (raw.currentStep as ActiveStepType)
+      : 'intuition';
+
+  let intuitionRecord: IntuitionAnswerRecord | null = null;
+  if (isPlainObject(raw.intuitionRecord) && isValidConfidence(raw.intuitionRecord.confidenceLevel)) {
+    intuitionRecord = {
+      answers: sanitizeStringRecord(raw.intuitionRecord.answers),
+      confidenceLevel: raw.intuitionRecord.confidenceLevel,
+    };
+  }
+
+  const rawDraft = isPlainObject(raw.intuitionDraft) ? raw.intuitionDraft : null;
+  const intuitionDraft = {
+    answers: sanitizeStringRecord(rawDraft?.answers),
+    confidenceLevel: isValidConfidence(rawDraft?.confidenceLevel) ? rawDraft.confidenceLevel : null,
+  };
+
+  const rawObs = isPlainObject(raw.newsObservation) ? raw.newsObservation : null;
+  const newsObservation: NewsObservation = {
+    readArticleIds: Array.isArray(rawObs?.readArticleIds)
+      ? rawObs.readArticleIds
+          .filter((x): x is string => typeof x === 'string' && x.length <= MAX_KEY_LEN)
+          .slice(0, 50)
+      : [],
+  };
+
+  let case1PredictionDraft: CaseProgressState['case1PredictionDraft'] = null;
+  if (
+    isPlainObject(raw.case1PredictionDraft) &&
+    Array.isArray(raw.case1PredictionDraft.values) &&
+    raw.case1PredictionDraft.values.length === 3 &&
+    raw.case1PredictionDraft.values.every(
+      n => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 10000
+    )
+  ) {
+    const [v0, v1, v2] = raw.case1PredictionDraft.values as number[];
+    case1PredictionDraft = {
+      values: [v0, v1, v2],
+      touched: Array.isArray(raw.case1PredictionDraft.touched)
+        ? raw.case1PredictionDraft.touched.filter(
+            (n): n is number => n === 0 || n === 1 || n === 2
+          )
+        : [],
+      revealed: Boolean(raw.case1PredictionDraft.revealed),
+    };
+  }
+
+  const topicPredictionsDraft: Record<string, { guesses: (number | null)[]; revealed: boolean }> = {};
+  if (isPlainObject(raw.topicPredictionsDraft)) {
+    for (const [k, td] of Object.entries(raw.topicPredictionsDraft)) {
+      if (isSafeKey(k) && isPlainObject(td)) {
+        topicPredictionsDraft[k] = {
+          guesses: Array.isArray(td.guesses)
+            ? td.guesses
+                .slice(0, 50)
+                .map(g => (typeof g === 'number' && Number.isFinite(g) ? g : null))
+            : [],
+          revealed: Boolean(td.revealed),
+        };
+      }
+    }
+  }
+
+  let reflectionDraft: CaseProgressState['reflectionDraft'] = null;
+  if (isPlainObject(raw.reflectionDraft)) {
+    reflectionDraft = {
+      answers: sanitizeStringRecord(raw.reflectionDraft.answers),
+      checked: Boolean(raw.reflectionDraft.checked),
+    };
+  }
+
+  return {
+    currentStep,
+    intuitionRecord,
+    intuitionDraft,
+    newsObservation,
+    truthRevealed: Boolean(raw.truthRevealed),
+    case1PredictionDraft,
+    topicPredictionsDraft,
+    reflectionDraft,
+    reflectionCompleted: Boolean(raw.reflectionCompleted),
+  };
+}
 
 function createEmptyCaseProgress(): CaseProgressState {
   return {
@@ -60,30 +176,48 @@ function createEmptyCaseProgress(): CaseProgressState {
 
 interface StoredSaveData {
   completedCaseIds: string[];
-  caseStats: Record<string, CaseCalibrationStat>;
   caseProgressMap: Record<string, CaseProgressState>;
 }
 
 function loadSavedData(): StoredSaveData {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return { completedCaseIds: [], caseStats: {}, caseProgressMap: {} };
+    if (!raw || raw.length > MAX_STORAGE_BYTES) {
+      return { completedCaseIds: [], caseProgressMap: {} };
     }
-    const parsed = JSON.parse(raw) as Partial<StoredSaveData>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isPlainObject(parsed)) {
+      return { completedCaseIds: [], caseProgressMap: {} };
+    }
     const validIds = new Set(islandZones.map(z => z.id));
+    const completedCaseIds = Array.isArray(parsed.completedCaseIds)
+      ? Array.from(
+          new Set(
+            parsed.completedCaseIds.filter(
+              (id): id is string => typeof id === 'string' && validIds.has(id)
+            )
+          )
+        )
+      : [];
+
+    const caseProgressMap: Record<string, CaseProgressState> = {};
+    if (isPlainObject(parsed.caseProgressMap)) {
+      for (const [caseId, entry] of Object.entries(parsed.caseProgressMap)) {
+        if (isSafeKey(caseId) && validIds.has(caseId)) {
+          const sanitized = sanitizeCaseProgressEntry(entry);
+          if (sanitized) {
+            caseProgressMap[caseId] = sanitized;
+          }
+        }
+      }
+    }
+
     return {
-      completedCaseIds: Array.isArray(parsed.completedCaseIds)
-        ? Array.from(new Set(parsed.completedCaseIds)).filter(id => validIds.has(id))
-        : [],
-      caseStats: parsed.caseStats && typeof parsed.caseStats === 'object' ? parsed.caseStats : {},
-      caseProgressMap:
-        parsed.caseProgressMap && typeof parsed.caseProgressMap === 'object'
-          ? parsed.caseProgressMap
-          : {},
+      completedCaseIds,
+      caseProgressMap,
     };
   } catch {
-    return { completedCaseIds: [], caseStats: {}, caseProgressMap: {} };
+    return { completedCaseIds: [], caseProgressMap: {} };
   }
 }
 
@@ -127,7 +261,6 @@ export default function App() {
     initialSave.current = loadSavedData();
   }
 
-  // Game Map State
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
   const [timeOfDay, setTimeOfDay] = useState<number>(720);
   const [showLinks, setShowLinks] = useState<boolean>(false);
@@ -136,7 +269,6 @@ export default function App() {
   const [replayIntroSignal, setReplayIntroSignal] = useState<number>(0);
   const [isIntroPlaying, setIsIntroPlaying] = useState<boolean>(true);
 
-  // Responsive UI Menus & Strip State
   const [toolsMenuOpen, setToolsMenuOpen] = useState<boolean>(false);
   const [confirmToolReset, setConfirmToolReset] = useState<boolean>(false);
   const [stripCollapsed, setStripCollapsed] = useState<boolean>(false);
@@ -144,7 +276,6 @@ export default function App() {
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLElement>(null);
 
-  // 4-Step Calibration Game State
   const overlayRef = useRef<HTMLDivElement>(null);
   const [currentCaseIndex, setCurrentCaseIndex] = useState(0);
   const [step, setStep] = useState<StepType>('menu');
@@ -152,29 +283,21 @@ export default function App() {
   const [completedCaseIds, setCompletedCaseIds] = useState<string[]>(
     () => initialSave.current?.completedCaseIds ?? []
   );
-  const [caseStats, setCaseStats] = useState<Record<string, CaseCalibrationStat>>(
-    () => initialSave.current?.caseStats ?? {}
-  );
   const [caseProgressMap, setCaseProgressMap] = useState<Record<string, CaseProgressState>>(
     () => initialSave.current?.caseProgressMap ?? {}
   );
-  const [showSummaryModal, setShowSummaryModal] = useState<boolean>(false);
 
-  // Save to localStorage whenever progress changes
   useEffect(() => {
     try {
       const payload: StoredSaveData = {
         completedCaseIds,
-        caseStats,
         caseProgressMap,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
-      // Ignore storage quota errors
     }
-  }, [completedCaseIds, caseStats, caseProgressMap]);
+  }, [completedCaseIds, caseProgressMap]);
 
-  // Close tools dropdown on outside click
   useEffect(() => {
     if (!toolsMenuOpen) {
       setConfirmToolReset(false);
@@ -237,10 +360,8 @@ export default function App() {
     setReplayIntroSignal(s => s + 1);
   };
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (showSummaryModal) return;
       if (e.key === 'Escape' && toolsMenuOpen) {
         setToolsMenuOpen(false);
         return;
@@ -259,9 +380,8 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [step, selectedZone, showSummaryModal, toolsMenuOpen]);
+  }, [step, selectedZone, toolsMenuOpen]);
 
-  // Start or resume an island challenge
   const handleStartCalibration = (zone: IslandZone, mode: 'fresh' | 'resume' = 'fresh') => {
     setToolsMenuOpen(false);
     setSelectedZoneId(zone.id);
@@ -273,7 +393,6 @@ export default function App() {
       return;
     }
 
-    // Fresh start or replay for this island
     const fresh = createEmptyCaseProgress();
     setCaseProgressMap(prev => ({
       ...prev,
@@ -293,18 +412,6 @@ export default function App() {
   );
 
   const handleIntuitionSubmit = (record: IntuitionAnswerRecord) => {
-    const evalResult = evaluateIntuitionRecord(activeCase, record);
-
-    setCaseStats(prev => ({
-      ...prev,
-      [activeCase.id]: {
-        ...prev[activeCase.id],
-        confidenceLevel: record.confidenceLevel,
-        intuitionCorrect: evalResult.correct,
-        intuitionTotal: evalResult.total,
-      },
-    }));
-
     updateCaseProgress(activeCase.id, prev => ({
       ...prev,
       currentStep: 'news_reading',
@@ -368,8 +475,6 @@ export default function App() {
     [activeCase.id, activeCase.topic, updateCaseProgress]
   );
 
-  // Moving from Step 3 to Step 4 does NOT mark the island completed!
-  // Completion is strictly triggered when Step 4 reflection questions are finished.
   const handleTruthFlipNext = () => {
     updateCaseProgress(activeCase.id, prev => ({
       ...prev,
@@ -389,33 +494,11 @@ export default function App() {
     [activeCase.id, updateCaseProgress]
   );
 
-  // Triggered ONLY when user finishes Step 4 reflection questions
   const handleCompleteReflection = useCallback(
     (score: { correct: number; total: number; answers: Record<string, string> }) => {
       setCompletedCaseIds(prev =>
         prev.includes(activeCase.id) ? prev : [...prev, activeCase.id]
       );
-
-      setCaseStats(prev => {
-        const existing = prev[activeCase.id];
-        const fallbackEval = evaluateIntuitionRecord(
-          activeCase,
-          activeProgress.intuitionRecord
-        );
-        return {
-          ...prev,
-          [activeCase.id]: {
-            confidenceLevel:
-              existing?.confidenceLevel ??
-              activeProgress.intuitionRecord?.confidenceLevel ??
-              2,
-            intuitionCorrect: existing?.intuitionCorrect ?? fallbackEval.correct,
-            intuitionTotal: existing?.intuitionTotal ?? fallbackEval.total,
-            reflectionCorrect: score.correct,
-            reflectionTotal: score.total,
-          },
-        };
-      });
 
       updateCaseProgress(activeCase.id, prev => ({
         ...prev,
@@ -423,7 +506,7 @@ export default function App() {
         reflectionCompleted: true,
       }));
     },
-    [activeCase, activeProgress.intuitionRecord, updateCaseProgress]
+    [activeCase.id, updateCaseProgress]
   );
 
   const handleStepBack = () => {
@@ -439,7 +522,6 @@ export default function App() {
     setStep(prevStep);
   };
 
-  // Returning to map preserves current step & unfinished answers
   const resetToMenu = () => {
     if (step !== 'menu') {
       updateCaseProgress(activeCase.id, prev => ({
@@ -461,7 +543,6 @@ export default function App() {
 
   const handleResetAllProgress = () => {
     setCompletedCaseIds([]);
-    setCaseStats({});
     setCaseProgressMap({});
     setStep('menu');
     setConfirmToolReset(false);
@@ -469,11 +550,9 @@ export default function App() {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
-      // Ignore storage errors
     }
   };
 
-  // Compute next island for Step 4 completion CTA
   const nextIslandZone: IslandZone = (() => {
     const curZoneIdx = islandZones.findIndex(z => z.caseIndex === currentCaseIndex);
     for (let offset = 1; offset <= islandZones.length; offset++) {
@@ -531,7 +610,6 @@ export default function App() {
           ? '暮'
           : '夜';
 
-  // GSAP HUD & Mini-Map Staggered Reveal after Harbor Intro
   useGSAP(
     () => {
       if (isIntroPlaying) return;
@@ -557,7 +635,6 @@ export default function App() {
     { scope: rootRef, dependencies: [isIntroPlaying] }
   );
 
-  // GSAP Tabletop Card Deal & Mini-Map Hex Pulse when selecting an Island
   useGSAP(
     () => {
       if (!selectedZoneId || !cardRef.current) return;
@@ -604,7 +681,6 @@ export default function App() {
     { scope: rootRef, dependencies: [selectedZoneId] }
   );
 
-  // GSAP Category Filter Tactile Pulse
   useGSAP(
     () => {
       if (isIntroPlaying) return;
@@ -619,7 +695,6 @@ export default function App() {
 
   return (
     <div ref={rootRef} className="catan-root">
-      {/* Slim Responsive Game Top Bar */}
       <header className="atlas-header">
         <div className="atlas-left-group">
           <div className="atlas-brand">
@@ -648,13 +723,12 @@ export default function App() {
         </div>
 
         <div className="atlas-controls">
-          <HowToPlay inline hidden={isIntroPlaying || step !== 'menu'} />
+          <HowToPlay hidden={isIntroPlaying || step !== 'menu'} />
 
           <button type="button" className="ctrl-btn" onClick={handleResetOverview}>
             全景復原
           </button>
 
-          {/* Expandable Tools Menu (Day/Night, Links, Intro Animation, Reset) */}
           <div className="tools-menu-wrap" ref={toolsMenuRef}>
             <button
               type="button"
@@ -751,21 +825,18 @@ export default function App() {
         </div>
       </header>
 
-      {/* 3D Catan & Voxel Island World Stage */}
       <CatanWorldStage
         selectedZoneId={selectedZoneId}
         completedCaseIds={completedCaseIds}
         timeOfDay={timeOfDay}
         showLinks={showLinks}
         activeGroupFilter={activeGroupFilter}
-        searchQuery=""
         overviewSignal={overviewSignal}
         replayIntroSignal={replayIntroSignal}
         onSelectZone={handleSelectIslandZone}
         onIntroChange={setIsIntroPlaying}
       />
 
-      {/* Bottom-Left Compact 2D Taiwan Hex Mini-Map */}
       <aside
         className="board-compass"
         aria-label="台灣島嶼縮圖"
@@ -814,7 +885,6 @@ export default function App() {
         </svg>
       </aside>
 
-      {/* Bottom Quick Tile Strip (Single-row horizontally scrollable + collapsible) */}
       <div
         className="tile-strip-wrapper"
         style={{
@@ -859,7 +929,6 @@ export default function App() {
         )}
       </div>
 
-      {/* Compact Game Stage Card (Opens when an island is clicked; never overlaps bottom strip) */}
       <article ref={cardRef} className={`game-card ${selectedZone ? 'open' : ''}`} aria-live="polite">
         {selectedZone && (
           <>
@@ -965,7 +1034,6 @@ export default function App() {
         )}
       </article>
 
-      {/* 4-Step Interactive Calibration Modal Overlay */}
       {step !== 'menu' && (
         <>
           <div className="calibration-backdrop" />
@@ -1037,7 +1105,6 @@ export default function App() {
                   key={`truth_${activeCase.id}`}
                   researchCase={activeCase}
                   intuitionAnswers={activeProgress.intuitionRecord}
-                  observation={activeProgress.newsObservation}
                   initialRevealed={activeProgress.truthRevealed}
                   initialPredictionDraft={activeProgress.case1PredictionDraft}
                   onPredictionDraftChange={handleCase1PredictionDraftChange}
@@ -1052,12 +1119,10 @@ export default function App() {
                   key={`reflection_${activeCase.id}`}
                   researchCase={activeCase}
                   intuitionAnswers={activeProgress.intuitionRecord}
-                  observation={activeProgress.newsObservation}
                   initialReflectionDraft={activeProgress.reflectionDraft}
                   onReflectionDraftChange={handleReflectionDraftChange}
                   onCompleteReflection={handleCompleteReflection}
                   isAllIslandsCompleted={completedCaseIds.length >= islandZones.length}
-                  onOpenSummary={() => setShowSummaryModal(true)}
                   nextIsland={{
                     id: nextIslandZone.id,
                     title: nextIslandZone.islandName,
@@ -1071,19 +1136,6 @@ export default function App() {
           </div>
         </>
       )}
-
-      {/* Personal News Literacy Radar & Island Summary Card Modal */}
-      <LiteracySummaryModal
-        open={showSummaryModal}
-        onClose={() => setShowSummaryModal(false)}
-        completedCaseIds={completedCaseIds}
-        caseStats={caseStats}
-        onSelectZone={zoneId => {
-          resetToMenu();
-          handleSelectIslandZone(zoneId);
-        }}
-        onResetAllProgress={handleResetAllProgress}
-      />
     </div>
   );
 }

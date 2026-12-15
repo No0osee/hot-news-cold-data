@@ -1,4 +1,3 @@
-/* Compact Game-First Catan & Voxel Island UI */
 :root {
   --paper: #f6f1e7;
   --paper-warm: #ede5d6;
@@ -24,7 +23,6 @@
   user-select: none;
 }
 
-/* 3D Tabletop Stage */
 #stage {
   position: fixed;
   inset: 0;
@@ -45,7 +43,6 @@
   overflow: hidden;
 }
 
-/* Catan Tabletop Chit (Circular Number Token + Short Name) */
 .hex-chit {
   position: absolute;
   pointer-events: auto;
@@ -62,22 +59,6 @@
   transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, opacity 0.08s ease;
   white-space: nowrap;
   will-change: transform, opacity;
-}
-
-.hex-chit .chit-token {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--paper-warm);
-  border: 1px solid var(--line-strong);
-  font-family: 'Noto Serif TC', Georgia, serif;
-  font-size: 11px;
-  font-weight: 900;
-  color: var(--terracotta);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
 }
 
 .hex-chit .chit-label {
@@ -110,12 +91,6 @@
   z-index: 25;
 }
 
-.hex-chit.active .chit-token {
-  background: var(--terracotta);
-  border-color: var(--terracotta);
-  color: #fff;
-}
-
 .hex-chit.active .chit-label {
   color: var(--paper);
 }
@@ -129,7 +104,6 @@
   filter: grayscale(0.85);
 }
 
-/* Floating Top Game HUD */
 .atlas-header {
   position: fixed;
   top: 10px;
@@ -258,18 +232,6 @@
   border-color: var(--ink);
 }
 
-.ctrl-btn .badge-num {
-  font-family: 'Noto Serif TC', Georgia, serif;
-  font-size: 11px;
-  font-weight: 900;
-  color: var(--terracotta);
-}
-
-.ctrl-btn.active .badge-num {
-  color: #ff9d8f;
-}
-
-/* Expandable Tools Dropdown Menu */
 .tools-menu-wrap {
   position: relative;
   display: inline-flex;
@@ -372,7 +334,6 @@
   border-color: #b83728;
 }
 
-/* Bottom-Left Compact 2D Hex Mini-Map */
 .board-compass {
   position: fixed;
   left: 14px;
@@ -414,7 +375,6 @@
   opacity: 0.85;
 }
 
-/* Bottom Quick Tile Strip (Single-row horizontally scrollable + collapsible) */
 .tile-strip-wrapper {
   position: fixed;
   left: 212px;
@@ -483,13 +443,6 @@
   transition: all 0.15s ease;
 }
 
-.strip-item .num {
-  font-family: 'Noto Serif TC', Georgia, serif;
-  font-size: 10.5px;
-  font-weight: 900;
-  color: var(--terracotta);
-}
-
 .strip-item:hover {
   border-color: var(--ink);
   background: #fff;
@@ -501,10 +454,6 @@
   border-color: var(--ink);
 }
 
-.strip-item.active .num {
-  color: #ff9d8f;
-}
-
 .strip-item.done {
   border-color: var(--sage);
   box-shadow: inset 0 -2px 0 var(--sage), 0 4px 12px rgba(30, 25, 22, 0.1);
@@ -514,7 +463,6 @@
   border-color: #d97706;
 }
 
-/* Compact Floating Game Card on Right (Guaranteed NEVER to overlap bottom strip) */
 .game-card {
   position: fixed;
   top: 66px;
@@ -706,7 +654,6 @@
   background: rgba(30, 25, 22, 0.08);
 }
 
-/* 4-Step Calibration Modal Overlay */
 .calibration-backdrop {
   position: fixed;
   inset: 0;

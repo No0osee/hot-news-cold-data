@@ -42,11 +42,9 @@ export function SceneIntuitionDuel({ researchCase, initialRecord, initialDraft, 
   const unansweredCount = questions.filter(q => !answers[q.id]).length;
 
   const handleSelect = (questionId: string, optionId: string) => {
-    setAnswers(prev => {
-      const next = { ...prev, [questionId]: optionId };
-      onDraftChange?.({ answers: next, confidenceLevel });
-      return next;
-    });
+    const next = { ...answers, [questionId]: optionId };
+    setAnswers(next);
+    onDraftChange?.({ answers: next, confidenceLevel });
   };
 
   const handleConfidence = (level: 1 | 2 | 3) => {
@@ -70,8 +68,7 @@ export function SceneIntuitionDuel({ researchCase, initialRecord, initialDraft, 
 
       <div ref={boardRef} className="relative z-10 w-full max-w-3xl mt-20 sm:mt-16 mb-6 md:mt-14">
         <div className="bg-[#fcf8e3] border-4 border-[#8c734b] p-5 md:p-8 shadow-[8px_8px_0_0_rgba(0,0,0,0.85)] rounded-sm text-zinc-900 space-y-6">
-          
-          {/* Header */}
+
           <div className="border-b-2 border-[#8c734b] pb-4">
             <h2 className="text-2xl md:text-3xl font-black font-serif text-zinc-950 flex items-center gap-2.5">
               <Zap className="text-[#8d2e25]" size={30} />
@@ -83,7 +80,6 @@ export function SceneIntuitionDuel({ researchCase, initialRecord, initialDraft, 
             </p>
           </div>
 
-          {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-5">
               {questions.map((q, idx) => {
@@ -139,7 +135,6 @@ export function SceneIntuitionDuel({ researchCase, initialRecord, initialDraft, 
               })}
             </div>
 
-            {/* Confidence Selector */}
             <div className="bg-white p-4 border-2 border-[#c5b596] rounded flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs md:text-sm shadow-xs">
               <div className="flex items-center gap-2 font-black text-zinc-900">
                 <HelpCircle size={18} className="text-[#8d2e25] shrink-0" />
@@ -167,7 +162,6 @@ export function SceneIntuitionDuel({ researchCase, initialRecord, initialDraft, 
               </div>
             </div>
 
-            {/* Submit Bar */}
             <div className="pt-2 border-t-2 border-[#8c734b] flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="text-xs text-zinc-700 font-mono font-bold flex items-center gap-1.5">
                 <ShieldAlert size={16} className={isAllAnswered ? 'text-green-700' : 'text-amber-700'} />
