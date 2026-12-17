@@ -127,7 +127,9 @@ function sanitizeCaseProgressEntry(raw: unknown): CaseProgressState | null {
   if (isPlainObject(raw.topicPredictionsDraft)) {
     for (const [k, td] of Object.entries(raw.topicPredictionsDraft)) {
       if (isSafeKey(k) && isPlainObject(td)) {
-        topicPredictionsDraft[k] = {
+        // Earlier saves used the full chart heading as the key.
+        const key = k === '旅館有多少客房住了人？（不能直接和旅次占比比較）' ? '旅宿住房率（2023–2025 年）' : k;
+        topicPredictionsDraft[key] = {
           guesses: Array.isArray(td.guesses)
             ? td.guesses
                 .slice(0, 50)
@@ -839,7 +841,7 @@ export default function App() {
 
       <aside
         className="board-compass"
-        aria-label="台灣島嶼縮圖"
+        aria-label="臺灣島嶼縮圖"
         style={{
           opacity: isIntroPlaying ? 0 : 1,
           pointerEvents: isIntroPlaying ? 'none' : undefined,
@@ -847,7 +849,7 @@ export default function App() {
         }}
       >
         <div className="compass-head">
-          <span>台灣島嶼縮圖</span>
+          <span>臺灣島嶼縮圖</span>
           <span>點選跳島</span>
         </div>
         <svg className="mini-hex-svg" viewBox="0 0 124 98">
@@ -950,12 +952,12 @@ export default function App() {
                 </span>
                 {selectedZoneIsCompleted && (
                   <span className="gc-cat" style={{ backgroundColor: '#2a6f52' }}>
-                    已完成校準
+                    已完成
                   </span>
                 )}
                 {selectedZoneHasUnfinished && selectedZoneProgress && (
                   <span className="gc-cat" style={{ backgroundColor: '#d97706' }}>
-                    進行中（第 {getStepNumber(selectedZoneProgress.currentStep)}/4 關）
+                    進行中（第 {getStepNumber(selectedZoneProgress.currentStep)}/4 步）
                   </span>
                 )}
               </div>
@@ -978,7 +980,7 @@ export default function App() {
                     >
                       <span>{questionText}</span>
                       <span className="btn-play-sub">
-                        繼續挑戰（第 {getStepNumber(selectedZoneProgress.currentStep)}/4 關）
+                        繼續挑戰（第 {getStepNumber(selectedZoneProgress.currentStep)}/4 步）
                       </span>
                     </button>
                     <button
@@ -1022,7 +1024,7 @@ export default function App() {
                   handleSelectIslandZone(islandZones[nextIdx].id);
                 }}
               >
-                下一島
+                下一島 →
               </button>
             </div>
 

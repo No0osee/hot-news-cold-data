@@ -57,11 +57,11 @@ export function SceneNewsReading({ researchCase, observation, onSubmit }: Props)
 
             <h2 className="text-2xl md:text-3xl font-black font-serif text-zinc-950 flex items-center gap-2.5">
               <Newspaper className="text-[#8d2e25]" size={28} />
-              <span>同一場事故，新聞會怎麼報？</span>
+              <span>這些報導說的是幾起事故？</span>
             </h2>
 
             <p className="text-sm text-zinc-700 mt-2 leading-relaxed">
-              這裡有 {articles.length} 篇新聞選例，可瀏覽標題或點選連結閱讀新聞原文。
+              先看這 {articles.length} 篇新聞的標題，點選連結可閱讀原文。
             </p>
           </div>
 

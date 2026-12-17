@@ -136,7 +136,7 @@ export const topicNews: Record<string, NewsArticle[]> = {
     },
     {
       "id": "topic-12-news-5",
-      "title": "機車無照又不停讓 撞倒2女童雙方皆開罰 ",
+      "title": "機車無照又不停讓 撞倒2女童雙方皆開罰",
       "media": "公視新聞網 PNN",
       "date": "2023-09-25",
       "summary": "無照騎士撞到穿越道路的女童，警方對騎士及監護人分別裁罰。",
@@ -294,7 +294,7 @@ export const topicNews: Record<string, NewsArticle[]> = {
     },
     {
       "id": "topic-01-news-6",
-      "title": "南部空氣品質紅色警示 離島金馬遭中國沿海空污",
+      "title": "南部空氣品質紅色警示 離島金馬遭中國沿海空污",
       "media": "公視新聞網 PNN",
       "date": "2024-01-01",
       "summary": "元旦高屏與金馬部分測站出現空品紅色警示，報導 PM₂.₅ 污染累積、境外污染移入及地方應變。",

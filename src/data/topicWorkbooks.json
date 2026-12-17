@@ -507,7 +507,7 @@
       "資料查核日": "2026-10-03",
       "資料來源1": "內政部警政署114年A1／A2逐案資料",
       "網址或路徑1": "https://data.gov.tw/dataset/177136",
-      "資料來源2": "同一資料集重算標準說明（本專題）",
+      "資料來源2": "人車事故的統計方式與分類明細",
       "網址或路徑2": "/sources/topic-12-method.md"
     },
     "sources": [
@@ -516,7 +516,7 @@
         "url": "https://data.gov.tw/dataset/177136"
       },
       {
-        "title": "同一資料集重算標準說明（本專題）",
+        "title": "人車事故的統計方式與分類明細",
         "url": "/sources/topic-12-method.md"
       }
     ],
@@ -550,7 +550,7 @@
       "資料查核日": "2026-10-03",
       "資料來源1": "內政部警政署114年A1／A2逐案資料",
       "網址或路徑1": "https://data.gov.tw/dataset/177136",
-      "資料來源2": "本專題全肇因重算表",
+      "資料來源2": "各類主要肇因件數（下載 CSV）",
       "網址或路徑2": "/sources/topic-13-method.csv"
     },
     "sources": [
@@ -559,7 +559,7 @@
         "url": "https://data.gov.tw/dataset/177136"
       },
       {
-        "title": "本專題全肇因重算表",
+        "title": "各類主要肇因件數（下載 CSV）",
         "url": "/sources/topic-13-method.csv"
       }
     ],

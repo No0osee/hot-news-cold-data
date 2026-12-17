@@ -77,6 +77,7 @@ export interface TopicSeries {
   unit: string;
   kind: 'line' | 'bar';
   predictionMaximum?: number;
+  trendAxis?: { min: number; max: number; step: number };
   knownFirst?: boolean;
   predictionControl?: 'slider';
   points: { label: string; value: number; note?: string }[];
@@ -88,6 +89,8 @@ export interface TopicData {
   supportingSeries?: TopicSeries[];
   scope: string;
   finding: string;
+  evidence: string;
+  missingEvidence: string;
   limitation: string;
   furtherQuestion: string;
   overclaim: string;

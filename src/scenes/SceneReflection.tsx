@@ -24,42 +24,42 @@ interface Props {
 const CASE1_QUESTIONS = [
   {
     id: 's1',
-    stage: '第 1 題 ｜ 四篇新聞，就是四場事故？',
-    claim: '「看到四篇高齡車禍報導，就代表一定發生了四起獨立事故！」',
-    claimContext: '混淆報導篇數與事故件數',
+    stage: '第 1 題 ｜ 事故件數',
+    claim: '剛才的六篇新聞中，有四篇與高齡駕駛有關。這四篇報導實際涉及幾起事故？',
+    claimContext: '報導篇數與事故件數',
     correctType: 'b',
     options: [
-      { type: 'a', label: '對，每篇新聞對應一件不同事故' },
-      { type: 'b', label: '不對，同一重大事故（如三峽事故）常衍生多篇報導' },
-      { type: 'c', label: '無法判斷，新聞不會記載地點與案情' }
+      { type: 'a', label: '四起，每篇報導各涉及一起事故' },
+      { type: 'b', label: '兩起，其中三篇都在追蹤三峽事故' },
+      { type: 'c', label: '三起，其中兩篇報導的是同一場事故' }
     ],
-    explanation: '單一重大事故常衍生事發、換照檢討等多篇報導。在六篇報導示例中，四篇高齡報導其實只涉及兩起事故（三篇為同一件三峽事故），報導篇數與事故件數須分開看。'
+    explanation: '三峽事故有三篇報導，分別談事發經過、換照紀錄及政策回應。另一起發生在臺中。'
   },
   {
     id: 's2',
-    stage: '第 2 題 ｜ 改換照制度，就能解決車禍問題？',
-    claim: '「把換照年齡降到 70 歲並嚴格體檢，就能解決臺灣主要車禍問題！」',
-    claimContext: '重大事故後常見的政策推論',
+    stage: '第 2 題 ｜ 換照制度',
+    claim: '「把換照年齡降到 70 歲、加強體檢，就能大幅減少車禍。」',
+    claimContext: '如何評估換照政策',
     correctType: 'a',
     options: [
-      { type: 'a', label: '事故登記分布不足以證明換照能解決主要車禍問題，還需成效證據' },
-      { type: 'b', label: '完全正確，高齡換照是目前解決車禍的主藥方' },
-      { type: 'c', label: '警政署根本沒有高齡事故統計' }
+      { type: 'a', label: '還要比較制度實施前後的事故情況' },
+      { type: 'b', label: '從高齡組的事故占比就能算出可減少的件數' },
+      { type: 'c', label: '高齡組每十萬人的筆數較低，改制的效果應該有限' }
     ],
-    explanation: '高齡組佔三組第一當事者紀錄的 16.2%，僅顯示登記分布，無法直接推論換照成效；評估政策仍需事故嚴重度、行駛里程與實施前後變化等資料。'
+    explanation: '65 歲以上占三組紀錄的 16.2%。要評估換照制度的成效，還要比較實施前後的事故件數、傷亡程度與行駛里程。'
   },
   {
     id: 's3',
-    stage: '第 3 題 ｜ 幾場事故，能代表所有長輩？',
-    claim: '「新聞常報老人暴衝撞超商，證明高齡駕駛普遍都有這習慣！」',
-    claimContext: '由新聞個案推論全體族群',
+    stage: '第 3 題 ｜ 駕駛行為',
+    claim: '「新聞多次報導高齡駕駛失控衝撞，這種情況在高齡駕駛中應該很常見。」',
+    claimContext: '個案與整體的差別',
     correctType: 'a',
     options: [
-      { type: 'a', label: '不對，少數個案不能代表整個高齡族群的駕駛常態' },
-      { type: 'b', label: '完全正確，既然常報導就代表多數長輩如此' },
-      { type: 'c', label: '正確，高齡者上路必然都會踩錯踏板' }
+      { type: 'a', label: '還得查高齡駕駛失控衝撞的件數和駕駛人數' },
+      { type: 'b', label: '可以用這類報導占車禍新聞的比例來估計' },
+      { type: 'c', label: '可以用高齡組占三組事故紀錄的比例來估計' }
     ],
-    explanation: '鮮明的報導會讓人對個案印象深刻，但少數新聞事件不足以推論全體長輩的駕駛習慣，仍需看整體統計分布。'
+    explanation: '新聞可能反覆追蹤同一場事故，圖表也沒有單獨列出失控衝撞。要知道這類事故多常發生，得查同一期間的事故紀錄和駕駛人數。'
   }
 ];
 
@@ -149,7 +149,7 @@ export function SceneReflection({
           </div>
 
           <p className="text-sm text-zinc-700 leading-relaxed">
-            只靠剛才的新聞與資料，這三句話成立嗎？點選即看解析，完成 {judgmentItems.length} 題即插旗。
+            根據剛才的新聞和資料，選出最合理的回答。每題作答後可查看解析，完成 {judgmentItems.length} 題就能插旗。
           </p>
 
           <div className="space-y-3">
@@ -176,7 +176,7 @@ export function SceneReflection({
                       {s.stage}
                     </span>
                     <span className="text-zinc-500">
-                      {s.claimContext}
+                      {selected && s.claimContext}
                     </span>
                   </div>
 
@@ -331,7 +331,7 @@ export function SceneReflection({
           <details className="bg-white p-4 md:p-5 border-2 border-[#c5b596] rounded">
             <summary className="font-black text-base md:text-lg font-serif text-zinc-950 cursor-pointer select-none flex items-center gap-2">
               <HelpCircle className="text-[#8d2e25] shrink-0" size={20} />
-              <span>延伸閱讀：還可以想想這 {researchCase.reflectionPrompts.length} 個研究問題（點此展開）</span>
+              <span>延伸閱讀｜從報導追到事故紀錄</span>
             </summary>
             <div className="space-y-3 mt-4 pt-3 border-t border-zinc-200">
               {researchCase.reflectionPrompts.map((prompt, idx) => (
@@ -351,7 +351,7 @@ export function SceneReflection({
             <div className="bg-[#f4ebd0] border-2 border-[#8c734b] rounded p-4 md:p-5 space-y-3">
               <div className="border-b border-[#c5b596] pb-2">
                 <h4 className="font-serif font-black text-lg text-zinc-950">
-                  全部 13 座島嶼皆已完成：三條可以帶走的判讀方法
+                  13 座島嶼已完成｜讀新聞的三個方法
                 </h4>
               </div>
               <ol className="space-y-2.5 text-sm text-zinc-800 list-decimal list-inside leading-relaxed">
@@ -375,7 +375,7 @@ export function SceneReflection({
               className="w-full sm:w-auto px-5 py-3 bg-black hover:bg-zinc-800 text-white font-bold text-sm md:text-base rounded border-2 border-black shadow-[4px_4px_0_0_#444] cursor-pointer flex items-center justify-center gap-2 transition-all min-h-[48px]"
             >
               <ArrowLeft size={18} />
-              <span>{isReflectionCompleted ? '返回 3D 地圖' : '暫時返回地圖（保留進度）'}</span>
+              <span>{isReflectionCompleted ? '返回地圖' : '暫時返回地圖（保留進度）'}</span>
             </button>
 
             <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">

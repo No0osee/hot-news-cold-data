@@ -74,7 +74,7 @@ export function YouDrawItChart({
   );
   const yTicks = chartMax <= 6000
     ? [0, 1500, 3000, 4500, 6000]
-    : [0, 2000, 4000, 6000, 8000, 10000];
+    : Array.from({ length: chartMax / 2000 + 1 }, (_, index) => index * 2000);
 
   const valueToY = useCallback((val: number): number => {
     const clamped = Math.max(Y_MIN, Math.min(chartMax, val));
@@ -259,7 +259,7 @@ export function YouDrawItChart({
             className="px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 border border-zinc-400 rounded text-xs font-bold text-zinc-800 flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <RotateCcw size={14} />
-            <span>重新畫一次</span>
+            <span>重新預測</span>
           </button>
         )}
       </div>
@@ -517,7 +517,7 @@ export function YouDrawItChart({
       </div>
 
       <p className="mt-2 text-xs text-zinc-600">
-        三組非時間順序，連線僅供比較（範圍 0–10,000 筆）。
+        橫軸為年齡組別，縱軸為每十萬人的登記筆數（0–10,000 筆）。
       </p>
 
       {!isRevealed && (
@@ -612,7 +612,7 @@ export function YouDrawItChart({
             </button>
           ) : (
             <div className="text-xs font-mono font-bold bg-sky-100 text-sky-900 px-3 py-1.5 border border-sky-400 rounded">
-              官方資料源：內政部警政署 114 年 A1+A2 逐案檔
+              資料來源：警政署 2025 年 A1、A2 事故紀錄與戶政司年底戶籍人口
             </div>
           )}
         </div>
@@ -629,13 +629,13 @@ export function YouDrawItChart({
             <div className="flex items-center gap-2 border-b border-[#c5b596] pb-2">
               <AlertTriangle className="text-[#8d2e25] shrink-0" size={20} />
               <h4 className="font-black font-serif text-base md:text-lg text-zinc-950">
-                【預測與資料對照】你的預測 vs 官方統計
+                你的預測與官方資料
               </h4>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs md:text-sm pt-1">
               <div className="p-3 bg-white border border-zinc-300 rounded space-y-1">
-                <div className="font-bold text-zinc-600">青年族群 (18–24歲)</div>
+                <div className="font-bold text-zinc-600">青年組（18–24 歲）</div>
                 <div className="text-lg font-mono font-black text-sky-800">
                   4,093 筆 <span className="text-xs font-sans text-red-700 font-bold">〔 三組最高 〕</span>
                 </div>
@@ -645,7 +645,7 @@ export function YouDrawItChart({
               </div>
 
               <div className="p-3 bg-white border border-zinc-300 rounded space-y-1">
-                <div className="font-bold text-zinc-600">青壯年 (25–64歲)</div>
+                <div className="font-bold text-zinc-600">青壯年組（25–64 歲）</div>
                 <div className="text-lg font-mono font-black text-sky-800">
                   1,874 筆 <span className="text-xs font-sans text-zinc-600">〔 總筆數最多 〕</span>
                 </div>
@@ -655,7 +655,7 @@ export function YouDrawItChart({
               </div>
 
               <div className="p-3 bg-white border border-zinc-300 rounded space-y-1">
-                <div className="font-bold text-zinc-600">高齡族群 (65歲以上)</div>
+                <div className="font-bold text-zinc-600">高齡組（65 歲以上）</div>
                 <div className="text-lg font-mono font-black text-sky-800">
                   1,332 筆 <span className="text-xs font-sans text-sky-700 font-bold">〔 約為青年的 33% 〕</span>
                 </div>
@@ -688,7 +688,7 @@ export function YouDrawItChart({
                     {guessedElderlyHighest ? '（高齡預測最高）' : guessedYouthHighest ? '（青年預測最高）' : ''}。
                   </p>
                   <p className="text-zinc-700">
-                    本專題以警政署 114 年 A1/A2 逐案資料及同年年底戶籍人口自行計算：<strong>青年每十萬人約 4,093 筆、青壯年 1,874 筆、高齡 1,332 筆</strong>，青年組約為高齡組的 3.07 倍。
+                    按 2025 年底各組戶籍人口換算，<strong>每十萬人中，青年組約 4,093 筆、青壯年組約 1,874 筆、高齡組約 1,332 筆</strong>。青年組約為高齡組的 3.07 倍。
                   </p>
                 </div>
               )}

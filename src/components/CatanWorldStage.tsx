@@ -3088,7 +3088,7 @@ export function CatanWorldStage({
               style={{ top: 0, left: 0 }}
             >
               <span className="chit-label">{zone.shortName}</span>
-              {isCompleted && <span className="chit-verified" title="已完成校準" />}
+              {isCompleted && <span className="chit-verified" title="已完成" />}
             </button>
           );
         })}

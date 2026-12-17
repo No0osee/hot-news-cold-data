@@ -167,7 +167,7 @@ export function SceneTruthFlip({
                   <div className="bg-amber-50 border-2 border-[#8c734b] p-4 rounded text-xs md:text-sm text-zinc-800 space-y-1 leading-relaxed">
                     <strong className="text-zinc-950 font-bold block">這三個年齡層，各有多少筆紀錄？</strong>
                     <p>
-                      在本專題篩選的三大年齡組第一當事者紀錄中，25–64 歲青壯年為 258,966 筆（佔 67.2%）；高齡組為 62,222 筆（佔 16.2%），青年組為 63,972 筆（佔 16.6%）。
+                      三組第一當事者紀錄中，25–64 歲有 258,966 筆（67.2%），18–24 歲有 63,972 筆（16.6%），65 歲以上有 62,222 筆（16.2%）。
                     </p>
                   </div>
 
@@ -191,11 +191,11 @@ export function SceneTruthFlip({
                               <div className="text-base md:text-lg font-black font-mono text-blue-900 mt-1">
                                 {cat.officialCount.toLocaleString()} 筆
                               </div>
-                              <span className="text-[11px] text-zinc-500 font-mono">佔三組登記事故 {officialPct}%</span>
+                              <span className="text-[11px] text-zinc-500 font-mono">占三組登記事故 {officialPct}%</span>
                             </div>
 
                             <div className="p-3 bg-amber-50/70 border border-amber-200 rounded">
-                              <span className="text-zinc-600 font-bold block text-xs">114 年底戶籍人口（戶政司）：</span>
+                              <span className="text-zinc-600 font-bold block text-xs">2025 年底戶籍人口（戶政司）：</span>
                               <div className="text-base md:text-lg font-black font-mono text-amber-900 mt-1">
                                 {cat.population ? `${cat.population.toLocaleString()} 人` : '—'}
                               </div>
@@ -208,7 +208,7 @@ export function SceneTruthFlip({
                                 {cat.ratePer100k ? `${cat.ratePer100k.toLocaleString()} 筆` : '—'}
                               </div>
                               <span className="text-[11px] text-emerald-700 font-mono font-bold">
-                                {cat.id === 'youth' ? '三大年齡組中最高' : cat.id === 'elderly' ? '約為青年組之 33%' : '總筆數最多的是這一組'}
+                                {cat.id === 'youth' ? '三大年齡組中最高' : cat.id === 'elderly' ? '約為青年組的 33%' : '總筆數最多的是這一組'}
                               </span>
                             </div>
                           </div>
@@ -235,8 +235,8 @@ export function SceneTruthFlip({
                     <tr>
                       <th className="p-3">年齡分類</th>
                       <th className="p-3">傷亡事故筆數</th>
-                      <th className="p-3">114 年底戶籍人口</th>
-                      <th className="p-3">同年齡每十萬名居民有幾筆（本專題換算）</th>
+                      <th className="p-3">2025 年底戶籍人口</th>
+                      <th className="p-3">每十萬戶籍人口登記筆數</th>
                       <th className="p-3">算了哪些紀錄？要注意什麼？</th>
                     </tr>
                   </thead>
@@ -267,7 +267,7 @@ export function SceneTruthFlip({
                   <span>{researchCase.officialDataMeta.source}。</span>
                   <a className="ml-1 font-bold text-[#8d2e25] underline" href="https://data.gov.tw/dataset/177136" target="_blank" rel="noopener noreferrer">開啟官方資料集頁</a>
                 </div>
-                <div><strong>重算方式：</strong>開啟 114 年 A1 與 A2 逐案 CSV，取「當事者順位」為 1、年齡 18 歲以上、車種非「人」且非空白，再按 18–24、25–64、65 歲以上分組。沒有車種或年齡者不納入。</div>
+                <div><strong>計算方式：</strong>從 2025 年 A1、A2 事故中，選出當事者順位為 1、年滿 18 歲且車種不是「人」的紀錄，排除年齡或車種空白的資料。將各組登記筆數除以同年年底該組戶籍人口，再乘以 100,000。圖表取整數，明細保留一位小數。</div>
               </div>
             </div>
           )}

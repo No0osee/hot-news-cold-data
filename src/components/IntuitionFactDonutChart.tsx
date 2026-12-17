@@ -42,13 +42,16 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
   useGSAP(
     () => {
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      if (containerRef.current?.querySelector('.gsap-risk-bar')) {
+        tl.fromTo(
+          '.gsap-risk-bar',
+          { scaleX: 0, transformOrigin: '0% 50%' },
+          { scaleX: 1, duration: 0.55, stagger: 0.08, ease: 'back.out(1.4)' },
+          0
+        );
+        return;
+      }
       tl.fromTo(
-        '.gsap-risk-bar',
-        { scaleX: 0, transformOrigin: '0% 50%' },
-        { scaleX: 1, duration: 0.55, stagger: 0.08, ease: 'back.out(1.4)' },
-        0
-      )
-        .fromTo(
           '.gsap-donut-slice',
           { scale: 0.72, opacity: 0, svgOrigin: '195 140' },
           { scale: 1, opacity: 1, duration: 0.5, stagger: 0.07, ease: 'back.out(1.75)' },
@@ -69,14 +72,14 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
       id: 'risk',
       tabLabel: '① 每十萬戶籍人口登記筆數',
       headline: '青年組每十萬戶籍人口登記筆數最高，約為高齡組的 3.07 倍',
-      questionPrompt: '如果用 2025 年警政署傷亡事故逐案資料，除以同年戶政司各年齡層戶籍人口，你猜哪一組「每十萬人第一當事者登記筆數」最高？',
+      questionPrompt: '每十萬名同齡居民中，哪一組的第一當事者登記筆數最多？',
       centerTop: '每十萬戶籍人口',
       centerMiddle: '4,093 筆',
       centerBottom: '青年組登記筆數最高',
       officialFactLabel: '18–24 歲青年（每十萬戶籍人口約 4,093 筆）',
       paragraphs: [
-        '本專題用 2025 年警政署 A1/A2 逐案資料及同年年底戶籍人口計算：18–24 歲每十萬人約 4,093 筆，65 歲以上約 1,332 筆，兩組相差約 3.07 倍。',
-        '本項指標為各年齡層每十萬戶籍人口之第一當事者登記事故筆數，客觀呈現官方登記事故在各年齡人口規模下的相對分佈。'
+        '2025 年每十萬名同齡居民中，青年組約有 4,093 筆，高齡組約有 1,332 筆。青年組約為高齡組的 3.07 倍。',
+        '分母包含所有同齡戶籍人口。要比較駕駛人每次上路的風險，還需要知道各組的駕車次數。'
       ],
       slices: [
         { label: '青年 (18-24)', value: 4093, displayValue: '4,093 筆', percentage: 56.1, color: '#1d4ed8', isHighlight: true },
@@ -86,16 +89,16 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
     },
     {
       id: 'majority',
-      tabLabel: '② 三大年齡組登記總量（件數大宗）',
-      headline: '青壯年佔三大年齡組第一當事者登記總量近七成',
-      questionPrompt: '依照你的直覺印象，在 18 歲以上三大年齡組（青年、青壯年、高齡）中，哪一個年齡層發生的「事故登記總件數最多」？',
+      tabLabel: '② 各年齡組登記總筆數',
+      headline: '25–64 歲占三組第一當事者紀錄的近七成',
+      questionPrompt: '直接比較全年登記筆數，哪一組最多？',
       centerTop: '三大年齡組登記總量',
       centerMiddle: '25.9 萬筆',
-      centerBottom: '青壯年佔 67.2%',
-      officialFactLabel: '25–64 歲青壯年（258,966 筆，佔三大組 67.2%）',
+      centerBottom: '青壯年占 67.2%',
+      officialFactLabel: '25–64 歲青壯年（258,966 筆，占三組 67.2%）',
       paragraphs: [
-        '本專題篩選的警政署 2025 年逐案紀錄中，25–64 歲青壯年第一當事者登記為 258,966 筆，佔三大年齡組總量的 67.2%（近七成）。',
-        '相對地，高齡組（16.2%）與青年組（16.6%）各僅佔約一成六。客觀數據清楚提醒：當公眾焦點常被高齡暴衝等特殊個案吸引時，在三大年齡組的登記事故中，件數的絕對大宗依然是青壯年用路群體。'
+        '25–64 歲有 258,966 筆，占 67.2%。青年組占 16.6%，高齡組占 16.2%。',
+        '25–64 歲這組的人口最多。按人口換算後，每十萬人的登記筆數以青年組最高。'
       ],
       slices: [
         { label: '青壯年 (25-64)', value: 258966, displayValue: '25.9 萬筆 (67.2%)', percentage: 67.2, color: '#1e3a8a', isHighlight: true },
@@ -106,15 +109,15 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
     {
       id: 'salience',
       tabLabel: '③ 高齡組登記占比',
-      headline: '三大年齡組中高齡第一當事者僅佔 16.2%，青壯年佔 67.2%',
-      questionPrompt: '在經常看見「高齡暴衝、高齡換照」等熱門新聞後，你直覺認為高齡駕駛在官方三大年齡組傷亡事故中，實際佔了多少比例？',
-      centerTop: '高齡事故佔比',
+      headline: '65 歲以上占三組第一當事者紀錄的 16.2%',
+      questionPrompt: '三組的第一當事者登記紀錄中，65 歲以上占多少？',
+      centerTop: '高齡組占比',
       centerMiddle: '僅 16.2%',
-      centerBottom: '非事故件數主力',
-      officialFactLabel: '高齡僅佔 16.2%（青壯年佔 67.2% 為大宗）',
+      centerBottom: '約占六分之一',
+      officialFactLabel: '65 歲以上占 16.2%',
       paragraphs: [
-        '在警政署 114 年三大年齡組傷亡事故登記中，高齡第一當事者為 62,222 筆（佔 16.2%）；青年為 63,972 筆（佔 16.6%）；青壯年則高達 258,966 筆（佔 67.2%）。高齡者並非登記事故件數的主力。',
-        '重大死傷事故（如車輛失控衝撞）往往因畫面鮮明、後果嚴重而引發社會高度關注與連續追蹤；但若回到全年度的整體傷亡事故紀錄，高齡駕駛僅占約一成六，提醒我們在關注個別重大事故之外，也需同時對照整體母體數據。'
+        '三組中，高齡組有 62,222 筆，青年組有 63,972 筆，青壯年組有 258,966 筆。',
+        '選讀的六篇新聞中，四篇與高齡駕駛有關。其中三篇追蹤同一場事故，報導篇數和事故件數會有落差。'
       ],
       slices: [
         { label: '青壯年 (25-64)', value: 258966, displayValue: '25.9 萬筆 (67.2%)', percentage: 67.2, color: '#1e3a8a' },
@@ -135,7 +138,7 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
 
     if (topicIdx === 2) {
       if (userChoiceId === 'q3_minority' || userChoiceId.includes('minority')) return '約一成至二成 (10%–20%)';
-      if (userChoiceId === 'q3_middle' || userChoiceId.includes('middle')) return '約三到四成 (30%–40%)';
+      if (userChoiceId === 'q3_middle' || userChoiceId.includes('middle')) return '約三成至四成 (30%–40%)';
       if (userChoiceId === 'q3_majority' || userChoiceId.includes('majority')) return '約五成至六成 (50%–60%)';
       if (userChoiceId.includes('adult')) return '25–64 歲';
       if (userChoiceId.includes('youth')) return '18–24 歲';
@@ -281,7 +284,7 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
                     }`}
                     title={tabCorrect ? '第 1 步回答與資料一致' : '第 1 步回答與資料不同'}
                   >
-                    {tabCorrect ? '✓ 一致' : '✕ 對照'}
+                    {tabCorrect ? '✓ 一致' : '✕ 不一致'}
                   </span>
                 )}
               </button>
@@ -448,7 +451,7 @@ export function IntuitionFactDonutChart({ intuitionAnswers, className = '' }: Pr
                   </span>
                   {activeTopicIdx === 0 && (
                     <span className="text-xs font-bold text-zinc-700">
-                      本專題計算：每十萬戶籍人口第一當事者登記筆數
+                      每十萬戶籍人口的第一當事者登記筆數（四捨五入至整數）
                     </span>
                   )}
                 </div>

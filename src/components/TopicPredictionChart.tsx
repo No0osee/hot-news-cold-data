@@ -52,24 +52,27 @@ export function TopicPredictionChart({
     () => {
       if (!revealed) return;
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-      tl.fromTo(
-        '.gsap-official-bar',
-        { scaleY: 0, transformOrigin: '50% 100%' },
-        { scaleY: 1, duration: 0.55, stagger: 0.055, ease: 'back.out(1.5)' },
-        0
-      )
-        .fromTo(
-          '.gsap-official-label',
-          { y: 8, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.35, stagger: 0.055 },
-          0.18
-        )
-        .fromTo(
-          '.gsap-official-line',
-          { opacity: 0 },
-          { opacity: 1, duration: 0.5 },
+      if (series.kind === 'bar') {
+        tl.fromTo(
+          '.gsap-official-bar',
+          { scaleY: 0, transformOrigin: '50% 100%' },
+          { scaleY: 1, duration: 0.55, stagger: 0.055, ease: 'back.out(1.5)' },
           0
         )
+          .fromTo(
+            '.gsap-official-label',
+            { y: 8, opacity: 0 },
+            { y: 0, opacity: 1, duration: 0.35, stagger: 0.055 },
+            0.18
+          );
+        return;
+      }
+      tl.fromTo(
+        '.gsap-official-line',
+        { opacity: 0 },
+        { opacity: 1, duration: 0.5 },
+        0
+      )
         .fromTo(
           '.gsap-official-dot',
           { scale: 0, transformOrigin: '50% 50%' },
@@ -83,7 +86,7 @@ export function TopicPredictionChart({
           0.15
         );
     },
-    { scope: rootWrapRef, dependencies: [revealed] }
+    { scope: rootWrapRef, dependencies: [revealed, series.kind] }
   );
   useEffect(() => {
     const node = chartRef.current;
@@ -112,17 +115,28 @@ export function TopicPredictionChart({
   })();
 
   const effectiveGuesses = series.kind === 'line' ? interpolatedGuesses : guesses;
-  const displayMaximum = revealed && series.unit !== '%'
-    ? Math.min(maximum, niceCeil(Math.max(...series.points.map(p => p.value), ...effectiveGuesses.map(n => n ?? 0)) * 1.15))
+  const axis = revealed && series.kind === 'line' ? series.trendAxis : undefined;
+  const values = [...series.points.map(p => p.value), ...effectiveGuesses.filter(n => n !== null)];
+  const low = axis ? Math.min(axis.min, ...values) : 0;
+  const high = axis ? Math.max(axis.max, ...values) : Math.max(...values);
+  // Keep the focused scale when possible, expanding it to include the player's line.
+  const step = axis && (low < axis.min || high > axis.max)
+    ? axis.step * niceCeil((high - low) / (6 * axis.step))
+    : axis?.step;
+  const displayMinimum = step ? Math.floor(low / step) * step : 0;
+  const displayMaximum = step ? Math.ceil(high / step) * step : revealed && series.unit !== '%'
+    ? Math.min(maximum, niceCeil(high * 1.15))
     : maximum;
   const unitLabel = series.unit === '對' ? '對（離婚對數）' : series.unit;
-  const yTicks = getYAxisTicks(displayMaximum);
+  const yTicks = step
+    ? Array.from({ length: (displayMaximum - displayMinimum) / step + 1 }, (_, i) => displayMinimum + i * step)
+    : getYAxisTicks(displayMaximum);
   const left = Math.max(38, format(displayMaximum).length * 7 + 14), right = chartWidth - 20, top = 35, bottom = 275;
   const slotWidth = (right - left) / series.points.length;
   const maxBarLabelChars = Math.max(2, Math.floor(slotWidth / 13) - 2);
   const hasTruncatedBarLabel = series.kind === 'bar' && !slider && series.points.some(p => p.label.length > maxBarLabelChars);
   const x = (i: number) => left + (right - left) * (i + 0.5) / series.points.length;
-  const y = (n: number) => bottom - (bottom - top) * Math.max(0, Math.min(displayMaximum, n)) / displayMaximum;
+  const y = (n: number) => bottom - (bottom - top) * (Math.max(displayMinimum, Math.min(displayMaximum, n)) - displayMinimum) / (displayMaximum - displayMinimum);
   const distribution = series.unit === '%' && series.kind === 'bar';
   const binary = distribution && series.points.length === 2;
   const autoRemainder = distribution && series.points.length >= 3;
@@ -208,8 +222,10 @@ export function TopicPredictionChart({
         </button>
       )}
     </div>
+    {!axis && <>
     <p className="text-sm text-zinc-700">{revealed ? (series.kind === 'line' ? '橘虛線：你的預測 ｜ 藍實線：官方資料 ｜ 著色區：差距' : '橘色：你的預測 ｜ 藍色：官方資料') : slider ? '拖動拉桿、點選刻度或輸入全年件數，再揭曉資料（不計分）。' : series.kind === 'line' ? `起點已提供，請在 ${series.points.at(-1)!.label} 點擊或拖動預測終點（不計分）。` : series.knownFirst ? '平均數已提供，請預測中位數（不計分）。' : binary ? '預測其中一類占比，另一類自動補足 100%（不計分）。' : '點擊圖表或直接輸入預測值，再揭曉資料（不計分）。'}</p>
-    <p className="text-xs text-zinc-600">範圍：0–{format(maximum)} {series.unit}{autoRemainder ? `（前 ${remainderIndex} 項合計 ≤ 100%，末項自動補足）` : distribution ? '（合計須為 100%）' : ''}</p>
+    <p className="text-xs text-zinc-600">預測範圍：0–{format(maximum)} {series.unit}{autoRemainder ? `（前 ${remainderIndex} 項合計 ≤ 100%，末項自動補足）` : distribution ? '（合計須為 100%）' : ''}</p>
+    </>}
     {slider && <div className="bg-[#f4ebd0] border-2 border-[#c5b596] p-5 md:p-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <label htmlFor="total-prediction-slider" className="block text-sm font-bold">你的預測：全年合計</label>
@@ -263,7 +279,7 @@ export function TopicPredictionChart({
     {(!slider || revealed) && <div className="bg-white border-2 border-[#c5b596] rounded p-2">
       <div className="flex flex-wrap items-center justify-between gap-2 px-1.5 pt-1 pb-2 mb-1 border-b border-zinc-200 text-xs">
         <span className="text-zinc-600 font-medium">
-          單位：{unitLabel}{revealed && displayMaximum !== maximum ? '（揭曉後縱軸已依資料重新縮放）' : ''}
+          單位：{unitLabel}{step ? ` ｜ 縱軸 ${format(displayMinimum)}–${format(displayMaximum)}，每格 ${format(step)}${series.unit === '%' ? ' 個百分點' : ' ' + series.unit}` : revealed && displayMaximum !== maximum ? '（縱軸已調整）' : ''}
         </span>
         <span className="flex flex-wrap items-center gap-3 font-bold">
           <span className="inline-flex items-center gap-1.5 text-amber-800">
@@ -283,7 +299,7 @@ export function TopicPredictionChart({
         </span>
       </div>
       <div ref={chartRef}>
-      <svg viewBox={`0 0 ${chartWidth} 325`} className="w-full touch-none" role="img" aria-label={`${series.title}，縱軸從零開始，單位 ${series.unit}`}
+      <svg viewBox={`0 0 ${chartWidth} 325`} className="w-full touch-none" role="img" aria-label={`${series.title}，縱軸 ${displayMinimum} 到 ${displayMaximum}，單位 ${series.unit}`}
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); draw(e); }}
         onPointerMove={e => { if (e.buttons === 1 || e.currentTarget.hasPointerCapture(e.pointerId)) draw(e); }}
         onPointerUp={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); }}>
@@ -312,22 +328,25 @@ export function TopicPredictionChart({
             const pairBarW = Math.min(26, Math.max(10, slotWidth * 0.28));
             const barGap = 4;
             const userBarX = revealed ? cx - pairBarW - barGap / 2 : cx - singleBarW / 2;
-            const realBarX = cx + barGap / 2;
+            const officialWidth = isKnownFirstBar ? singleBarW : pairBarW;
+            const realBarX = isKnownFirstBar ? cx - officialWidth / 2 : cx + barGap / 2;
             const curBarW = revealed ? pairBarW : singleBarW;
 
             const guessY = guessVal !== null ? y(guessVal) : bottom;
             const guessH = guessVal !== null ? Math.max(3, bottom - guessY) : 0;
             const realY = y(p.value);
             const realH = Math.max(3, bottom - realY);
-            const labelsClose = revealed && Math.abs(guessH - realH) < 16 && pairBarW < 24;
-            const userTextY = Math.max(
-              14,
-              bottom - guessH - (labelsClose && guessH >= realH ? 15 : 5)
-            );
-            const realTextY = Math.max(
-              14,
-              bottom - realH - (labelsClose && realH > guessH ? 15 : 5)
-            );
+            const smallCount = series.unit === '件' && realH < 18;
+            const labelLift = smallCount ? 30 : 7;
+            const officialBaseline = bottom - realH - labelLift;
+            const guessBaseline = bottom - guessH - 7;
+            const labelsClose = revealed && !isKnownFirstBar &&
+              Math.abs(guessBaseline - officialBaseline) < 16 &&
+              (series.knownFirst || series.unit === '件' || pairBarW < 24);
+            const userTextY = labelsClose && guessBaseline <= officialBaseline
+              ? officialBaseline - 16 : guessBaseline;
+            const realTextY = labelsClose && guessBaseline > officialBaseline
+              ? guessBaseline - 16 : officialBaseline;
 
             return (
               <g key={p.label}>
@@ -342,7 +361,7 @@ export function TopicPredictionChart({
                     opacity={0.32}
                   />
                 )}
-                {guessVal !== null && (
+                {guessVal !== null && !(revealed && isKnownFirstBar) && (
                   <g>
                     <rect
                       x={userBarX}
@@ -381,20 +400,24 @@ export function TopicPredictionChart({
                       className="gsap-official-bar"
                       x={realBarX}
                       y={bottom - realH}
-                      width={pairBarW}
+                      width={officialWidth}
                       height={realH}
                       rx={2.5}
-                      fill="#0369a1"
+                      fill={isKnownFirstBar ? '#64748b' : '#0369a1'}
                       opacity={0.9}
                     />
+                    {smallCount && (
+                      <line x1={realBarX + officialWidth / 2} x2={realBarX + officialWidth / 2}
+                        y1={realTextY + 5} y2={bottom - realH - 2} stroke="#0369a1" />
+                    )}
                     <text
                       className="gsap-official-label"
-                      x={realBarX + pairBarW / 2}
+                      x={realBarX + officialWidth / 2}
                       y={realTextY}
                       textAnchor="middle"
-                      fontSize="10"
+                      fontSize={smallCount ? 14 : 10}
                       fontWeight="700"
-                      fill="#075985"
+                      fill={isKnownFirstBar ? '#334155' : '#075985'}
                     >
                       {format(p.value)}
                     </text>
@@ -408,7 +431,7 @@ export function TopicPredictionChart({
                   fill="#52525b"
                 >
                   <title>{p.label}</title>
-                  {`${i + 1}. ${truncate(p.label, maxBarLabelChars)}`}
+                  {isKnownFirstBar ? '1. 平均數（已知）' : `${i + 1}. ${truncate(p.label, maxBarLabelChars)}`}
                 </text>
               </g>
             );
@@ -448,7 +471,7 @@ export function TopicPredictionChart({
                 <text
                   x={isLastLinePt ? Math.min(cx, right - 6) : Math.max(cx, left + 6)}
                   y={realLineTextY}
-                  textAnchor={isLastLinePt ? 'end' : 'start'}
+                  textAnchor={isLastLinePt ? 'end' : isFirstLinePt ? 'start' : 'middle'}
                   fontSize="11"
                   fontWeight="700"
                   fill="#075985"
@@ -578,7 +601,7 @@ export function TopicPredictionChart({
                             : format(effectiveGuesses[i]!)}
                     </td>
                     <td className="p-2.5 text-center text-sky-800 font-bold">
-                      {p.note?.startsWith('原表') ? '—（製圖值 0）' : format(p.value)}
+                      {p.note?.startsWith('原表') ? '—' : format(p.value)}
                     </td>
                   </tr>
                 );
